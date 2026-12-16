@@ -1,0 +1,129 @@
+import Foundation
+import SwiftData
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Резервная копия всех данных в одном JSON-файле
+struct BackupFile: Codable {
+    var version = 1
+    var createdAt = Date()
+    var fuel: [FuelDTO]
+    var log: [LogDTO]
+    var items: [ItemDTO]
+    var settings: [String: String]
+
+    struct FuelDTO: Codable {
+        var id: UUID, date: Date, liters: Double, odometer: Int, cost: Double, fuel: String, full: Bool, note: String
+    }
+    struct LogDTO: Codable {
+        var id: UUID, date: Date, odometer: Int, title: String, kind: String, cost: Double, note: String
+        var itemKey: String, attachment: Data?, attachmentIsPDF: Bool
+    }
+    struct ItemDTO: Codable {
+        var key: String, title: String, symbol: String, mode: String, intervalKm: Int, intervalMonths: Int
+        var remindKm: Int, lastKm: Int, lastDate: Date?, expiry: Date?, enabled: Bool, spec: String
+        var order: Int, color: Int
+    }
+}
+
+enum Backup {
+    static let lastBackupKey = "lastBackupDate"
+
+    private static let settingKeys = [AppTheme.storageKey, AppTheme.iconFollowsKey, Car.manualOdometerKey,
+                                      Car.fuelKey, Car.tankKey, Car.springKey, Car.autumnKey, Reminders.hourKey]
+
+    static func make(_ ctx: ModelContext) throws -> Data {
+        let fuel = try ctx.fetch(FetchDescriptor<FuelEntry>())
+        let log = try ctx.fetch(FetchDescriptor<LogEntry>())
+        let items = try ctx.fetch(FetchDescriptor<ServiceItem>())
+        var settings: [String: String] = [:]
+        for k in settingKeys {
+            if let v = UserDefaults.standard.object(forKey: k) { settings[k] = "\(v)" }
+        }
+        let file = BackupFile(
+            fuel: fuel.map { .init(id: $0.id, date: $0.date, liters: $0.liters, odometer: $0.odometer,
+                                   cost: $0.cost, fuel: $0.fuel, full: $0.full, note: $0.note) },
+            log: log.map { .init(id: $0.id, date: $0.date, odometer: $0.odometer, title: $0.title, kind: $0.kindRaw,
+                                 cost: $0.cost, note: $0.note, itemKey: $0.itemKey, attachment: $0.attachment,
+                                 attachmentIsPDF: $0.attachmentIsPDF) },
+            items: items.map { .init(key: $0.key, title: $0.title, symbol: $0.symbol, mode: $0.modeRaw,
+                                     intervalKm: $0.intervalKm, intervalMonths: $0.intervalMonths,
+                                     remindKm: $0.remindKm, lastKm: $0.lastKm, lastDate: $0.lastDate,
+                                     expiry: $0.expiry, enabled: $0.enabled, spec: $0.spec,
+                                     order: $0.order, color: $0.color) },
+            settings: settings)
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .iso8601
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try enc.encode(file)
+    }
+
+    /// Заменяет все данные содержимым копии
+    static func restore(_ data: Data, into ctx: ModelContext) throws {
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        let f = try dec.decode(BackupFile.self, from: data)
+
+        try ctx.delete(model: FuelEntry.self)
+        try ctx.delete(model: LogEntry.self)
+        try ctx.delete(model: ServiceItem.self)
+
+        for x in f.fuel {
+            let e = FuelEntry(date: x.date, liters: x.liters, odometer: x.odometer, cost: x.cost, fuel: x.fuel, full: x.full)
+            e.id = x.id
+            e.note = x.note
+            ctx.insert(e)
+        }
+        for x in f.log {
+            let e = LogEntry(date: x.date, odometer: x.odometer, title: x.title,
+                             kind: LogKind(rawValue: x.kind) ?? .other, cost: x.cost, itemKey: x.itemKey)
+            e.id = x.id
+            e.note = x.note
+            e.attachment = x.attachment
+            e.attachmentIsPDF = x.attachmentIsPDF
+            ctx.insert(e)
+        }
+        for x in f.items {
+            let i = ServiceItem(key: x.key, title: x.title, symbol: x.symbol, mode: ItemMode(rawValue: x.mode) ?? .interval,
+                                km: x.intervalKm, months: x.intervalMonths, remindKm: x.remindKm,
+                                color: x.color, order: x.order, enabled: x.enabled)
+            i.lastKm = x.lastKm
+            i.lastDate = x.lastDate
+            i.expiry = x.expiry
+            i.spec = x.spec
+            ctx.insert(i)
+        }
+        let d = UserDefaults.standard
+        for (k, v) in f.settings {
+            switch k {
+            case AppTheme.iconFollowsKey: d.set(v == "1" || v == "true", forKey: k)
+            case Car.manualOdometerKey, Car.springKey, Car.autumnKey, Reminders.hourKey: d.set(Int(v) ?? 0, forKey: k)
+            case Car.tankKey: d.set(Double(v) ?? 0, forKey: k)
+            default: d.set(v, forKey: k)
+            }
+        }
+        try ctx.save()
+        DefaultItems.seedIfNeeded(ctx)
+    }
+
+    static var fileName: String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return "Бортжурнал \(f.string(from: .now))"
+    }
+}
+
+struct BackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}

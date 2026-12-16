@@ -1,0 +1,40 @@
+name: Bortzhurnal
+options:
+  bundleIdPrefix: local.bortzhurnal
+  developmentLanguage: ru
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Bortzhurnal:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources
+        excludes:
+          - "**/*.md"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.bortzhurnal.app
+        PRODUCT_NAME: Bortzhurnal
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Бортжурнал
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Чтобы прикрепить фото чека к записи
+        INFOPLIST_KEY_NSCameraUsageDescription: Чтобы сфотографировать чек к записи
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Night AppIcon-OLED AppIcon-Emerald AppIcon-Sunset AppIcon-Amethyst"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+schemes:
+  Bortzhurnal:
+    build:
+      targets:
+        Bortzhurnal: all

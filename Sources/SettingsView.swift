@@ -1,0 +1,257 @@
+import SwiftUI
+import SwiftData
+import UniformTypeIdentifiers
+
+struct SettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var ctx
+    @Query(sort: \ServiceItem.order) private var items: [ServiceItem]
+    @Query private var fuel: [FuelEntry]
+    @Query private var log: [LogEntry]
+
+    @AppStorage(AppTheme.storageKey) private var themeRaw = AppTheme.graphite.rawValue
+    @AppStorage(Car.fuelKey) private var defaultFuel = "92"
+    @AppStorage(Car.tankKey) private var tank = 50.0
+    @AppStorage(Car.springKey) private var spring = 4
+    @AppStorage(Car.autumnKey) private var autumn = 10
+    @AppStorage(Reminders.hourKey) private var hour = 10
+    @AppStorage(Backup.lastBackupKey) private var lastBackup = 0.0
+
+    @State private var odoText = ""
+    @State private var exportDoc: BackupDocument?
+    @State private var showExport = false
+    @State private var showImport = false
+    @State private var pendingRestore: Data?
+    @State private var message: String?
+
+    var body: some View {
+        let theme = AppTheme(rawValue: themeRaw) ?? .graphite
+        NavigationStack {
+            Form {
+                Section("Машина") {
+                    HStack(spacing: 14) {
+                        Image("Car").resizable().scaledToFit().frame(width: 96)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Car.name).font(.body.weight(.semibold))
+                            Text(Car.details).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    HStack {
+                        Text("Пробег сейчас")
+                        Spacer()
+                        TextField("0", text: $odoText)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .onSubmit(saveOdometer)
+                        Text("км").foregroundStyle(.secondary)
+                    }
+                }
+                .glassRows()
+
+                Section("Оформление") {
+                    NavigationLink {
+                        AppearanceView()
+                    } label: {
+                        HStack {
+                            Text("Тема и значок")
+                            Spacer()
+                            Text(theme.title).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .glassRows()
+
+                Section("Заправки") {
+                    Picker("Топливо по умолчанию", selection: $defaultFuel) {
+                        ForEach(Car.fuels, id: \.self) { Text("АИ-\($0)").tag($0) }
+                    }
+                    Stepper(value: $tank, in: 20...100, step: 1) {
+                        HStack {
+                            Text("Объём бака")
+                            Spacer()
+                            Text("\(tank.dec(0)) л").foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .glassRows()
+
+                Section {
+                    NavigationLink {
+                        ItemsListView()
+                    } label: {
+                        HStack {
+                            Text("Пункты обслуживания")
+                            Spacer()
+                            Text("\(items.filter(\.enabled).count) из \(items.count)").foregroundStyle(.secondary)
+                        }
+                    }
+                    Picker("Летняя резина с", selection: $spring) {
+                        ForEach(1...12, id: \.self) { Text(monthName($0)).tag($0) }
+                    }
+                    Picker("Зимняя резина с", selection: $autumn) {
+                        ForEach(1...12, id: \.self) { Text(monthName($0)).tag($0) }
+                    }
+                    Picker("Время напоминаний", selection: $hour) {
+                        ForEach(6...22, id: \.self) { Text("\($0):00").tag($0) }
+                    }
+                } header: {
+                    Text("Обслуживание и напоминания")
+                } footer: {
+                    Text("Интервалы замен меняются на экране каждого пункта.")
+                }
+                .glassRows()
+
+                Section {
+                    Button {
+                        do {
+                            exportDoc = BackupDocument(data: try Backup.make(ctx))
+                            showExport = true
+                        } catch {
+                            message = "Не получилось сделать копию"
+                        }
+                    } label: {
+                        HStack {
+                            Label("Резервная копия", systemImage: "square.and.arrow.up")
+                            Spacer()
+                            if lastBackup > 0 {
+                                Text(Date(timeIntervalSince1970: lastBackup).dayMonthShort).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Button { showImport = true } label: {
+                        Label("Восстановить из копии", systemImage: "square.and.arrow.down")
+                    }
+                } header: {
+                    Text("Данные")
+                } footer: {
+                    Text("Все данные хранятся только на телефоне. Сохрани копию в iCloud Drive, чтобы не потерять их при переустановке.")
+                }
+                .glassRows()
+
+                Section {
+                    Text("Бортжурнал \(version)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(AppBackground())
+            .navigationTitle("Настройки")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { saveOdometer(); dismiss() } label: { Image(systemName: "checkmark") }
+                        .buttonStyle(.glassProminent)
+                        .accessibilityLabel("Готово")
+                }
+            }
+            .onAppear {
+                let o = currentOdometer(fuel: fuel, log: log)
+                odoText = o > 0 ? String(o) : ""
+            }
+            .onChange(of: hour) { Reminders.refresh(ctx) }
+            .onChange(of: spring) { Reminders.refresh(ctx) }
+            .onChange(of: autumn) { Reminders.refresh(ctx) }
+            .fileExporter(isPresented: $showExport, document: exportDoc, contentType: .json,
+                          defaultFilename: Backup.fileName) { result in
+                if case .success = result { lastBackup = Date().timeIntervalSince1970 }
+            }
+            .fileImporter(isPresented: $showImport, allowedContentTypes: [.json]) { result in
+                guard case .success(let url) = result else { return }
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                pendingRestore = try? Data(contentsOf: url)
+            }
+            .confirmationDialog("Заменить все данные копией?",
+                                isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),
+                                titleVisibility: .visible) {
+                Button("Восстановить", role: .destructive) {
+                    guard let data = pendingRestore else { return }
+                    do {
+                        try Backup.restore(data, into: ctx)
+                        Reminders.refresh(ctx)
+                        message = "Данные восстановлены"
+                    } catch {
+                        message = "Это не похоже на копию Бортжурнала"
+                    }
+                    pendingRestore = nil
+                }
+            } message: {
+                Text("Текущие заправки, журнал и пункты обслуживания заменятся данными из файла.")
+            }
+            .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("Хорошо", role: .cancel) {}
+            }
+        }
+    }
+
+    private var version: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "\(v) (\(b))"
+    }
+
+    private func monthName(_ m: Int) -> String {
+        let d = Calendar.current.date(from: DateComponents(year: 2026, month: m, day: 1)) ?? .now
+        return d.monthName
+    }
+
+    /// Ручной пробег: если ввели больше известного
+    private func saveOdometer() {
+        guard let v = parseInt(odoText), v > 0 else { return }
+        if v > currentOdometer(fuel: fuel, log: log) || UserDefaults.standard.integer(forKey: Car.manualOdometerKey) > 0 {
+            UserDefaults.standard.set(v, forKey: Car.manualOdometerKey)
+            Reminders.refresh(ctx)
+        }
+    }
+}
+
+/// Все пункты обслуживания: включить, выключить, открыть
+struct ItemsListView: View {
+    @Environment(\.modelContext) private var ctx
+    @Query(sort: \ServiceItem.order) private var items: [ServiceItem]
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(items) { item in
+                    NavigationLink {
+                        ItemDetailView(item: item)
+                    } label: {
+                        HStack(spacing: 12) {
+                            IconTile(symbol: item.symbol, color: item.tint, size: 32)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title)
+                                Text(item.enabled ? intervalText(item) : "скрыт")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            } footer: {
+                Text("Открой пункт, чтобы поменять интервал, отметить последнюю замену или скрыть его с главной.")
+            }
+            .glassRows()
+        }
+        .scrollContentBackground(.hidden)
+        .background(AppBackground())
+        .navigationTitle("Обслуживание")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func intervalText(_ i: ServiceItem) -> String {
+        switch i.mode {
+        case .expiry: return i.expiry.map { "до \($0.dayMonthYear)" } ?? "дата не указана"
+        case .season: return "весной и осенью"
+        case .interval:
+            var p: [String] = []
+            if i.intervalKm > 0 { p.append("каждые \(i.intervalKm.km)") }
+            if i.intervalMonths > 0 { p.append("раз в \(i.intervalMonths) мес.") }
+            return p.isEmpty ? "без интервала" : p.joined(separator: " или ")
+        }
+    }
+}
