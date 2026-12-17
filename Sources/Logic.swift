@@ -99,6 +99,8 @@ struct ItemStatus {
     let dueDate: Date?
     /// Осталось км (для интервала по пробегу)
     let kmLeft: Int?
+    /// Срок наступит по пробегу, а не по времени
+    var byKm: Bool = false
 
     var isOverdue: Bool { (fraction ?? 0) >= 1 }
     var isSoon: Bool { (fraction ?? 0) >= 0.85 }
@@ -155,7 +157,7 @@ struct ItemStatus {
             // Что наступит раньше
             if let kf = kmFrac, let left = kmLeft, kf >= (timeFrac ?? -1) {
                 let text = left <= 0 ? "пора менять" : "через \(left.km)"
-                return ItemStatus(fraction: kf, text: text, detail: since, dueDate: due, kmLeft: left)
+                return ItemStatus(fraction: kf, text: text, detail: since, dueDate: due, kmLeft: left, byKm: true)
             }
             if let tf = timeFrac, let d = due {
                 let days = d.daysFromToday
@@ -171,6 +173,38 @@ struct ItemStatus {
         if item.lastKm > 0 { parts.append("менял на \(item.lastKm.km)") }
         if let d = item.lastDate { parts.append(agoText(d)) }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// Прогноз по среднему пробегу
+enum Mileage {
+    /// Сколько км в день в среднем, по показаниям за последние `days` дней
+    static func perDay(fuel: [FuelEntry], log: [LogEntry], days: Int = 90, now: Date = .now) -> Double? {
+        let points = (fuel.map { ($0.date, $0.odometer) } + log.map { ($0.date, $0.odometer) })
+            .filter { $0.1 > 0 && $0.0 <= now }
+            .sorted { $0.0 < $1.0 }
+        guard let last = points.last else { return nil }
+        let since = now.addingTimeInterval(-86_400 * Double(days))
+        // Начало отсчёта: последнее показание до окна, иначе первое в окне
+        guard let start = points.last(where: { $0.0 < since }) ?? points.first(where: { $0.0 >= since }) else { return nil }
+        let span = last.0.timeIntervalSince(start.0) / 86_400
+        let km = last.1 - start.1
+        guard span >= 7, km > 0 else { return nil }
+        return Double(km) / span
+    }
+
+    /// Примерная дата, когда пройдём `km`
+    static func date(afterKm km: Int, perDay: Double, now: Date = .now) -> Date {
+        now.addingTimeInterval(Double(km) / perDay * 86_400)
+    }
+
+    /// «≈ 8 января», «≈ март 2028»
+    static func text(_ d: Date) -> String {
+        if d.daysFromToday <= 300 { return "≈ " + d.dayMonth }
+        let f = DateFormatter()
+        f.locale = ru
+        f.dateFormat = "LLLL yyyy"
+        return "≈ " + f.string(from: d)
     }
 }
 

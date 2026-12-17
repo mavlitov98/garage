@@ -11,6 +11,20 @@ struct BackupFile: Codable {
     var log: [LogDTO]
     var items: [ItemDTO]
     var settings: [String: String]
+    var docs: [DocDTO]?
+    var specs: [SpecDTO]?
+    var tires: [TireDTO]?
+
+    struct DocDTO: Codable {
+        var id: UUID, title: String, data: Data?, isPDF: Bool, order: Int, created: Date
+    }
+    struct SpecDTO: Codable {
+        var id: UUID, group: String, title: String, value: String, order: Int
+    }
+    struct TireDTO: Codable {
+        var id: UUID, title: String, summer: Bool, size: String, year: Int, treadMm: Double, newTreadMm: Double
+        var kmBefore: Int, note: String, order: Int
+    }
 
     struct FuelDTO: Codable {
         var id: UUID, date: Date, liters: Double, odometer: Int, cost: Double, fuel: String, full: Bool, note: String
@@ -37,6 +51,9 @@ enum Backup {
         let fuel = try ctx.fetch(FetchDescriptor<FuelEntry>())
         let log = try ctx.fetch(FetchDescriptor<LogEntry>())
         let items = try ctx.fetch(FetchDescriptor<ServiceItem>())
+        let docs = try ctx.fetch(FetchDescriptor<CarDocument>())
+        let specs = try ctx.fetch(FetchDescriptor<SpecEntry>())
+        let tires = try ctx.fetch(FetchDescriptor<TireSet>())
         var settings: [String: String] = [:]
         for k in settingKeys {
             if let v = UserDefaults.standard.object(forKey: k) { settings[k] = "\(v)" }
@@ -52,7 +69,12 @@ enum Backup {
                                      remindKm: $0.remindKm, lastKm: $0.lastKm, lastDate: $0.lastDate,
                                      expiry: $0.expiry, enabled: $0.enabled, spec: $0.spec,
                                      order: $0.order, color: $0.color) },
-            settings: settings)
+            settings: settings,
+            docs: docs.map { .init(id: $0.id, title: $0.title, data: $0.data, isPDF: $0.isPDF, order: $0.order, created: $0.created) },
+            specs: specs.map { .init(id: $0.id, group: $0.group, title: $0.title, value: $0.value, order: $0.order) },
+            tires: tires.map { .init(id: $0.id, title: $0.title, summer: $0.summer, size: $0.size, year: $0.year,
+                                     treadMm: $0.treadMm, newTreadMm: $0.newTreadMm, kmBefore: $0.kmBefore,
+                                     note: $0.note, order: $0.order) })
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -93,6 +115,39 @@ enum Backup {
             i.expiry = x.expiry
             i.spec = x.spec
             ctx.insert(i)
+        }
+        if let docs = f.docs {
+            try ctx.delete(model: CarDocument.self)
+            for x in docs {
+                let e = CarDocument(title: x.title, data: x.data, isPDF: x.isPDF, order: x.order)
+                e.id = x.id
+                e.created = x.created
+                ctx.insert(e)
+            }
+        }
+        if let specs = f.specs {
+            try ctx.delete(model: SpecEntry.self)
+            for x in specs {
+                let e = SpecEntry(group: SpecGroup(rawValue: x.group) ?? .other, title: x.title, value: x.value, order: x.order)
+                e.id = x.id
+                ctx.insert(e)
+            }
+            UserDefaults.standard.set(true, forKey: "specsSeeded")
+        }
+        if let tires = f.tires {
+            try ctx.delete(model: TireSet.self)
+            for x in tires {
+                let e = TireSet(title: x.title, summer: x.summer, order: x.order)
+                e.id = x.id
+                e.size = x.size
+                e.year = x.year
+                e.treadMm = x.treadMm
+                e.newTreadMm = x.newTreadMm
+                e.kmBefore = x.kmBefore
+                e.note = x.note
+                ctx.insert(e)
+            }
+            UserDefaults.standard.set(true, forKey: "tiresSeeded")
         }
         let d = UserDefaults.standard
         for (k, v) in f.settings {

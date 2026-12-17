@@ -5,10 +5,12 @@ struct OverviewView: View {
     @Query(sort: \ServiceItem.order) private var items: [ServiceItem]
     @Query private var fuel: [FuelEntry]
     @Query private var log: [LogEntry]
+    @Query private var docs: [CarDocument]
 
     var body: some View {
         let odo = currentOdometer(fuel: fuel, log: log)
         let stats = FuelStats(fuel)
+        let perDay = Mileage.perDay(fuel: fuel, log: log)
         let active = items.filter(\.enabled)
             .map { ItemWithStatus(item: $0, status: ItemStatus.of($0, odometer: odo)) }
             .sorted { $0.status.urgency > $1.status.urgency }
@@ -17,15 +19,27 @@ struct OverviewView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     ScreenHeader(subtitle: Car.name, title: "Обзор")
-                    CarCard(odometer: odo, consumption: stats.average())
+                    CarCard(odometer: odo, consumption: stats.average(), perDay: perDay)
 
                     CardSection(title: "Скоро", trailing: "по пробегу или дате") {
                         ForEach(Array(active.enumerated()), id: \.element.id) { index, pair in
                             if index > 0 { RowDivider() }
                             NavigationLink(value: pair.item.key) {
-                                ItemRow(item: pair.item, status: pair.status)
+                                ItemRow(item: pair.item, status: pair.status, perDay: perDay)
                             }
                             .buttonStyle(.plain)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Машина").font(.title3.weight(.semibold)).padding(.horizontal, 4)
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            ForEach(CarSection.allCases) { sec in
+                                NavigationLink(value: sec) {
+                                    SectionTile(section: sec, subtitle: subtitle(sec))
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
                 }
@@ -39,8 +53,91 @@ struct OverviewView: View {
                     ItemDetailView(item: item)
                 }
             }
+            .navigationDestination(for: CarSection.self) { sec in
+                switch sec {
+                case .docs: DocsView()
+                case .specs: SpecsView()
+                case .tires: TiresView()
+                case .costs: CostsView()
+                }
+            }
         }
     }
+
+    private func subtitle(_ sec: CarSection) -> String {
+        switch sec {
+        case .docs:
+            return docs.isEmpty ? "СТС, права, полис" : "\(docs.count) \(ruFiles(docs.count))"
+        case .specs:
+            return "VIN, масло, фильтры"
+        case .tires:
+            let summer = TireMath.mountedSummer(log: log)
+            return summer ? "летняя на машине" : "зимняя на машине"
+        case .costs:
+            let y = Date.now.year
+            let total = fuel.filter { $0.date.year == y }.reduce(0) { $0 + $1.cost }
+                + log.filter { $0.date.year == y }.reduce(0) { $0 + $1.cost }
+            return total > 0 ? "\(total.rubWhole) за год" : "бензин и ремонт"
+        }
+    }
+}
+
+enum CarSection: String, CaseIterable, Identifiable, Hashable {
+    case docs, specs, tires, costs
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .docs: "Документы"
+        case .specs: "Шпаргалка"
+        case .tires: "Резина"
+        case .costs: "Траты"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .docs: "ico-docs"
+        case .specs: "ico-service"
+        case .tires: "ico-tires"
+        case .costs: "ico-fuel"
+        }
+    }
+
+    var color: UInt32 {
+        switch self {
+        case .docs: 0x6FD3FF
+        case .specs: 0x4CD964
+        case .tires: 0xFF9F45
+        case .costs: 0xBF8CFF
+        }
+    }
+}
+
+struct SectionTile: View {
+    let section: CarSection
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            IconTile(symbol: section.symbol, color: Color(hex: section.color), size: 38)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(section.title).font(.body.weight(.bold))
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .card(22)
+        .contentShape(Rectangle())
+    }
+}
+
+func ruFiles(_ n: Int) -> String {
+    let n10 = n % 10, n100 = n % 100
+    if n10 == 1 && n100 != 11 { return "файл" }
+    if (2...4).contains(n10) && !(12...14).contains(n100) { return "файла" }
+    return "файлов"
 }
 
 struct ItemWithStatus: Identifiable {
@@ -52,6 +149,7 @@ struct ItemWithStatus: Identifiable {
 struct CarCard: View {
     let odometer: Int
     let consumption: Double?
+    var perDay: Double? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -94,9 +192,14 @@ struct CarCard: View {
                 }
             }
             .padding(.horizontal, 18)
-            Text(Car.details)
+            HStack(spacing: 0) {
+                Text(Car.details).foregroundStyle(.secondary)
+                if let perDay {
+                    Text(", ≈ \(Int(perDay.rounded())) км в день").foregroundStyle(accent)
+                }
+            }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
@@ -113,6 +216,13 @@ struct CarCard: View {
 struct ItemRow: View {
     let item: ServiceItem
     let status: ItemStatus
+    var perDay: Double? = nil
+
+    /// По пробегу и известен средний пробег: показываем примерную дату
+    private var forecast: Date? {
+        guard status.byKm, let left = status.kmLeft, left > 0, let perDay else { return nil }
+        return Mileage.date(afterKm: left, perDay: perDay)
+    }
 
     var body: some View {
         let warn = status.isSoon
@@ -122,7 +232,7 @@ struct ItemRow: View {
                 HStack(spacing: 8) {
                     Text(title).font(.body.weight(.semibold)).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(status.text)
+                    Text(forecast.map(Mileage.text) ?? status.text)
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(status.isOverdue ? Color(hex: 0xFF6B6B) : warn ? Color(hex: 0xFF9F45) : .secondary)
                         .lineLimit(1)
@@ -130,7 +240,7 @@ struct ItemRow: View {
                 }
                 ProgressLine(value: status.fraction ?? 0,
                              color: status.isOverdue ? Color(hex: 0xFF6B6B) : warn ? Color(hex: 0xFF9F45) : item.tint)
-                Text(status.detail)
+                Text(forecast != nil ? status.text : status.detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

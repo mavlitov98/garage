@@ -131,6 +131,11 @@ struct SettingsView: View {
                 .glassRows()
 
                 Section {
+                    NavigationLink {
+                        ServiceBookView()
+                    } label: {
+                        Label("Сервисная книжка PDF", systemImage: "doc.richtext")
+                    }
                     Button {
                         do {
                             exportDoc = BackupDocument(data: try Backup.make(ctx))

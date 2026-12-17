@@ -12,7 +12,8 @@ struct BortzhurnalApp: App {
                 .preferredColorScheme(.dark)
                 .environment(\.locale, ru)
         }
-        .modelContainer(for: [FuelEntry.self, LogEntry.self, ServiceItem.self])
+        .modelContainer(for: [FuelEntry.self, LogEntry.self, ServiceItem.self,
+                             CarDocument.self, SpecEntry.self, TireSet.self])
     }
 }
 
@@ -70,6 +71,7 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
         .task {
             DefaultItems.seedIfNeeded(ctx)
+            CarDefaults.seedIfNeeded(ctx)
             await Reminders.requestAuthorization()
             Reminders.refresh(ctx)
         }

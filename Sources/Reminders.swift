@@ -23,6 +23,7 @@ enum Reminders {
         let fuel = (try? ctx.fetch(FetchDescriptor<FuelEntry>())) ?? []
         let log = (try? ctx.fetch(FetchDescriptor<LogEntry>())) ?? []
         let odo = currentOdometer(fuel: fuel, log: log)
+        let perDay = Mileage.perDay(fuel: fuel, log: log)
         let cal = Calendar.current
 
         for item in items where item.enabled {
@@ -38,6 +39,15 @@ enum Reminders {
                 if cal.startOfDay(for: when) >= cal.startOfDay(for: .now) {
                     let body = left <= 0 ? "Пора менять: пробег вышел" : "Осталось \(left.km)"
                     schedule(id: "km-\(item.key)", title: item.title, body: body, at: when)
+                }
+            }
+
+            // По прогнозу: за неделю до примерной даты, даже если пробег давно не вводили
+            if st.byKm, let left = st.kmLeft, left > item.remindKm, let perDay {
+                let est = Mileage.date(afterKm: left, perDay: perDay)
+                if let d = cal.date(byAdding: .day, value: -7, to: est), d > .now {
+                    schedule(id: "fc-\(item.key)", title: item.title,
+                             body: "Примерно через неделю пора менять, \(Mileage.text(est))", at: d)
                 }
             }
 
