@@ -7,6 +7,7 @@ struct OverviewView: View {
     @Query private var log: [LogEntry]
     @Query private var docs: [CarDocument]
     @Binding var path: NavigationPath
+    @State private var showAll = false
 
     var body: some View {
         let odo = currentOdometer(fuel: fuel, log: log)
@@ -23,10 +24,30 @@ struct OverviewView: View {
                     CarCard(odometer: odo, consumption: stats.average(), perDay: perDay)
 
                     CardSection(title: "Скоро", trailing: "по пробегу или дате") {
-                        ForEach(Array(active.enumerated()), id: \.element.id) { index, pair in
+                        let shown = showAll ? active : Array(active.prefix(4))
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, pair in
                             if index > 0 { RowDivider() }
                             NavigationLink(value: pair.item.key) {
                                 ItemRow(item: pair.item, status: pair.status, perDay: perDay)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if active.count > 4 {
+                            RowDivider(inset: 16)
+                            Button {
+                                withAnimation(.snappy) { showAll.toggle() }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(showAll ? "Свернуть" : "Все пункты, ещё \(active.count - 4)")
+                                    Image(systemName: "chevron.down")
+                                        .font(.footnote.weight(.semibold))
+                                        .rotationEffect(.degrees(showAll ? 180 : 0))
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(accent)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 44)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
