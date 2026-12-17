@@ -109,7 +109,7 @@ enum Backup {
     static var fileName: String {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
-        return "Бортжурнал \(f.string(from: .now))"
+        return "Альмера \(f.string(from: .now))"
     }
 }
 
