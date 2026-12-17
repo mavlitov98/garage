@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Общие данные приложения и виджетов: приложение пишет снимок в контейнер App Group, виджеты читают
 enum SharedStore {
-    static let fallbackGroup = "group.local.bortzhurnal.app"
+    static let fallbackGroup = "group.app.almera.widgets"
 
     /// ID группы из профиля подписи: при переподписи его могут заменить
     static let groupID: String = {
