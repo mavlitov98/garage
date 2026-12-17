@@ -47,10 +47,10 @@ enum LogKind: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .service: "wrench.adjustable.fill"
-        case .repair: "hammer.fill"
-        case .tires: "circle.circle.fill"
-        case .docs: "checkmark.shield.fill"
+        case .service: "ico-service"
+        case .repair: "ico-repair"
+        case .tires: "ico-tires"
+        case .docs: "ico-docs"
         case .other: "ellipsis.circle.fill"
         }
     }
@@ -152,34 +152,49 @@ final class ServiceItem {
 enum DefaultItems {
     static func make() -> [ServiceItem] {
         [
-            ServiceItem(key: "oil", title: "Масло в двигателе", symbol: "drop.fill", mode: .interval,
+            ServiceItem(key: "oil", title: "Масло в двигателе", symbol: "ico-oil", mode: .interval,
                         km: 10_000, months: 12, remindKm: 1000, color: 0xFF9F45, order: 0),
-            ServiceItem(key: "tires", title: "Смена резины", symbol: "circle.circle.fill", mode: .season,
+            ServiceItem(key: "tires", title: "Смена резины", symbol: "ico-tires", mode: .season,
                         color: 0x6FD3FF, order: 1),
-            ServiceItem(key: "osago", title: "ОСАГО", symbol: "checkmark.shield.fill", mode: .expiry,
+            ServiceItem(key: "osago", title: "ОСАГО", symbol: "ico-osago", mode: .expiry,
                         color: 0x4CD964, order: 2),
-            ServiceItem(key: "atf", title: "Масло в АКПП", symbol: "gearshape.2.fill", mode: .interval,
+            ServiceItem(key: "atf", title: "Масло в АКПП", symbol: "ico-atf", mode: .interval,
                         km: 40_000, months: 0, remindKm: 2000, color: 0xFFD60A, order: 3),
-            ServiceItem(key: "air", title: "Воздушный фильтр", symbol: "wind", mode: .interval,
+            ServiceItem(key: "air", title: "Воздушный фильтр", symbol: "ico-air", mode: .interval,
                         km: 20_000, months: 24, remindKm: 1000, color: 0x30D5C8, order: 4),
-            ServiceItem(key: "cabin", title: "Салонный фильтр", symbol: "air.purifier.fill", mode: .interval,
+            ServiceItem(key: "cabin", title: "Салонный фильтр", symbol: "ico-cabin", mode: .interval,
                         km: 15_000, months: 12, remindKm: 1000, color: 0x5B95FF, order: 5),
-            ServiceItem(key: "plugs", title: "Свечи зажигания", symbol: "bolt.fill", mode: .interval,
+            ServiceItem(key: "plugs", title: "Свечи зажигания", symbol: "ico-plugs", mode: .interval,
                         km: 30_000, months: 0, remindKm: 2000, color: 0xFFB340, order: 6),
-            ServiceItem(key: "brake", title: "Тормозная жидкость", symbol: "exclamationmark.octagon.fill",
+            ServiceItem(key: "brake", title: "Тормозная жидкость", symbol: "ico-brake",
                         mode: .interval, km: 0, months: 24, color: 0xFF5A5A, order: 7),
-            ServiceItem(key: "coolant", title: "Антифриз", symbol: "snowflake", mode: .interval,
+            ServiceItem(key: "coolant", title: "Антифриз", symbol: "ico-coolant", mode: .interval,
                         km: 60_000, months: 36, remindKm: 2000, color: 0x6FD3FF, order: 8),
-            ServiceItem(key: "inspection", title: "Техосмотр", symbol: "doc.text.magnifyingglass", mode: .expiry,
+            ServiceItem(key: "pads", title: "Тормозные колодки", symbol: "ico-pads", mode: .interval,
+                        km: 30_000, months: 0, remindKm: 2000, color: 0xFF5A5A, order: 10),
+            ServiceItem(key: "discs", title: "Тормозные диски", symbol: "ico-discs", mode: .interval,
+                        km: 60_000, months: 0, remindKm: 3000, color: 0xFF5A5A, order: 11),
+            ServiceItem(key: "inspection", title: "Техосмотр", symbol: "ico-inspection", mode: .expiry,
                         color: 0x9AA0AA, order: 9, enabled: false)
         ]
     }
 
-    /// Создаёт пункты при первом запуске
+    /// Создаёт пункты при первом запуске, а потом добавляет новые и обновляет значки
     static func seedIfNeeded(_ ctx: ModelContext) {
-        let count = (try? ctx.fetchCount(FetchDescriptor<ServiceItem>())) ?? 0
-        guard count == 0 else { return }
-        make().forEach(ctx.insert)
+        let existing = (try? ctx.fetch(FetchDescriptor<ServiceItem>())) ?? []
+        guard !existing.isEmpty else {
+            make().forEach(ctx.insert)
+            try? ctx.save()
+            return
+        }
+        let byKey = Dictionary(existing.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        for d in make() {
+            if let item = byKey[d.key] {
+                if !item.symbol.hasPrefix("ico-") { item.symbol = d.symbol }
+            } else {
+                ctx.insert(d)
+            }
+        }
         try? ctx.save()
     }
 }

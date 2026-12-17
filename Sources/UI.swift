@@ -104,6 +104,25 @@ struct EmptyCard: View {
     }
 }
 
+/// Значок: свой рисунок «ico-…» из каталога или системный символ
+struct Glyph: View {
+    let name: String
+    var size: CGFloat
+
+    var body: some View {
+        if name.hasPrefix("ico-") {
+            Image(name)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: name)
+                .font(.system(size: size * 0.8, weight: .semibold))
+        }
+    }
+}
+
 /// Квадратик со значком
 struct IconTile: View {
     let symbol: String
@@ -111,8 +130,7 @@ struct IconTile: View {
     var size: CGFloat = 40
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: size * 0.44, weight: .semibold))
+        Glyph(name: symbol, size: size * 0.6)
             .foregroundStyle(color)
             .frame(width: size, height: size)
             .background(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).fill(color.opacity(0.17)))

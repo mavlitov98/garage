@@ -19,8 +19,7 @@ struct ItemDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 18) {
                     Ring(value: st.fraction ?? 0, color: color) {
-                        Image(systemName: item.symbol)
-                            .font(.system(size: 28, weight: .semibold))
+                        Glyph(name: item.symbol, size: 38)
                             .foregroundStyle(color)
                     }
                     VStack(alignment: .leading, spacing: 4) {
