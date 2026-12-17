@@ -45,11 +45,10 @@ struct LogEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Что делал, например «Передние колодки»", text: $title)
-                        .font(.title3.weight(.semibold))
+                    TextField("Что делал", text: $title, prompt: Text("Что делал: колодки, масло…"))
                     Picker("Раздел", selection: $kind) {
                         ForEach(LogKind.allCases) { k in
-                            Label(k.title, systemImage: k.symbol).tag(k)
+                            Text(k.title).tag(k)
                         }
                     }
                     Picker("Пункт обслуживания", selection: $itemKey) {
