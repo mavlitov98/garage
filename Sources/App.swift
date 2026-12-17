@@ -37,7 +37,11 @@ enum AppTab: Hashable {
 
 struct RootView: View {
     @Environment(\.modelContext) private var ctx
+    @Environment(\.scenePhase) private var phase
     @State private var tab: AppTab = .overview
+    @State private var overviewPath = NavigationPath()
+    @State private var editOdometer = false
+    @State private var viewDoc: CarDocument?
     @State private var addFuel = false
     @State private var addLog = false
     @State private var showSettings = false
@@ -46,7 +50,7 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Обзор", systemImage: "gauge.with.needle.fill", value: AppTab.overview) {
-                OverviewView()
+                OverviewView(path: $overviewPath)
             }
             Tab("Заправки", systemImage: "fuelpump.fill", value: AppTab.fuel) {
                 FuelView()
@@ -69,11 +73,66 @@ struct RootView: View {
         .sheet(isPresented: $addFuel) { FuelEditor(entry: nil) }
         .sheet(isPresented: $addLog) { LogEditor(entry: nil) }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $editOdometer) { OdometerSheet() }
+        .fullScreenCover(item: $viewDoc) { DocViewer(doc: $0) }
+        .onChange(of: phase) { _, p in
+            if p == .background { WidgetSync.update(ctx) }
+        }
+        .onChange(of: themeRaw) { _, _ in WidgetSync.update(ctx) }
+        .onOpenURL { handleLink($0) }
         .task {
             DefaultItems.seedIfNeeded(ctx)
             CarDefaults.seedIfNeeded(ctx)
             await Reminders.requestAuthorization()
             Reminders.refresh(ctx)
+        }
+    }
+
+    /// Ссылки из виджетов
+    private func handleLink(_ url: URL) {
+        guard url.scheme == DeepLink.scheme else { return }
+        let parts = [url.host ?? ""] + url.pathComponents.filter { $0 != "/" }
+        switch (parts.first ?? "", parts.count > 1 ? parts[1] : "") {
+        case ("overview", _):
+            tab = .overview
+            overviewPath = NavigationPath()
+        case ("fuel", "new"):
+            tab = .fuel
+            addFuel = true
+        case ("fuel", _):
+            tab = .fuel
+        case ("log", "new"):
+            tab = .log
+            addLog = true
+        case ("odometer", _):
+            tab = .overview
+            editOdometer = true
+        case ("item", let key):
+            tab = .overview
+            var p = NavigationPath()
+            p.append(key)
+            overviewPath = p
+        case ("docs", _):
+            tab = .overview
+            var p = NavigationPath()
+            p.append(CarSection.docs)
+            overviewPath = p
+        case ("doc", let id):
+            tab = .overview
+            var p = NavigationPath()
+            p.append(CarSection.docs)
+            overviewPath = p
+            if let uuid = UUID(uuidString: id),
+               let doc = try? ctx.fetch(FetchDescriptor<CarDocument>(predicate: #Predicate { $0.id == uuid })).first,
+               !doc.isPDF {
+                viewDoc = doc
+            }
+        case ("costs", _):
+            tab = .overview
+            var p = NavigationPath()
+            p.append(CarSection.costs)
+            overviewPath = p
+        default: break
         }
     }
 }

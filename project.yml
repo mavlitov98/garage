@@ -15,14 +15,19 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: Shared
       - path: Resources
         excludes:
           - "**/*.md"
+    dependencies:
+      - target: AlmeraWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.bortzhurnal.app
         PRODUCT_NAME: Bortzhurnal
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Config/App-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/App.entitlements
         INFOPLIST_KEY_CFBundleDisplayName: Альмера
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -33,6 +38,22 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Night AppIcon-OLED AppIcon-Emerald AppIcon-Sunset AppIcon-Amethyst"
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+  AlmeraWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.bortzhurnal.app.widget
+        PRODUCT_NAME: AlmeraWidget
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Config/Widget-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Widget.entitlements
+        INFOPLIST_KEY_CFBundleDisplayName: Альмера
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
 schemes:
   Bortzhurnal:
     build:

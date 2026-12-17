@@ -69,6 +69,8 @@ enum Reminders {
                 schedule(id: "\(item.key)-\(days)", title: item.title, body: body, at: d)
             }
         }
+
+        WidgetSync.update(ctx)
     }
 
     private static func schedule(id: String, title: String, body: String, at date: Date) {

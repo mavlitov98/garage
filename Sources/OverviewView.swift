@@ -6,6 +6,7 @@ struct OverviewView: View {
     @Query private var fuel: [FuelEntry]
     @Query private var log: [LogEntry]
     @Query private var docs: [CarDocument]
+    @Binding var path: NavigationPath
 
     var body: some View {
         let odo = currentOdometer(fuel: fuel, log: log)
@@ -15,7 +16,7 @@ struct OverviewView: View {
             .map { ItemWithStatus(item: $0, status: ItemStatus.of($0, odometer: odo)) }
             .sorted { $0.status.urgency > $1.status.urgency }
 
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     ScreenHeader(subtitle: Car.name, title: "Обзор")
