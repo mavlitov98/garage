@@ -12,9 +12,15 @@ struct BortzhurnalApp: App {
                 .preferredColorScheme(.dark)
                 .environment(\.locale, ru)
         }
-        .modelContainer(for: [FuelEntry.self, LogEntry.self, ServiceItem.self,
-                             CarDocument.self, SpecEntry.self, TireSet.self])
+        .modelContainer(Self.store)
     }
+
+    // База в личной папке приложения, не в общей App Group виджетов
+    static let store: ModelContainer = {
+        let schema = Schema([FuelEntry.self, LogEntry.self, ServiceItem.self, CarDocument.self, SpecEntry.self, TireSet.self])
+        let config = ModelConfiguration(schema: schema, groupContainer: .none)
+        return try! ModelContainer(for: schema, configurations: config)
+    }()
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
