@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Общие данные приложения и виджетов: приложение пишет снимок в контейнер App Group, виджеты читают
 enum SharedStore {
-    static let fallbackGroup = "group.app.almera.widgets"
+    static let fallbackGroup = "group.app.platezhi.widgets"
 
     /// ID группы из профиля подписи: при переподписи его могут заменить
     static let groupID: String = {
@@ -25,7 +25,7 @@ enum SharedStore {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
     }
 
-    private static var snapshotURL: URL? { container?.appendingPathComponent("widget.json") }
+    private static var snapshotURL: URL? { container?.appendingPathComponent("almera-widget.json") }
 
     static func file(_ name: String) -> URL? { container?.appendingPathComponent(name) }
 
