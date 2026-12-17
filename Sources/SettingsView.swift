@@ -14,6 +14,8 @@ struct SettingsView: View {
     @AppStorage(Car.tankKey) private var tank = 50.0
     @AppStorage(Car.springKey) private var spring = 4
     @AppStorage(Car.autumnKey) private var autumn = 10
+    @AppStorage(Car.vinKey) private var vin = ""
+    @AppStorage(Car.plateKey) private var plate = ""
     @AppStorage(Reminders.hourKey) private var hour = 10
     @AppStorage(Backup.lastBackupKey) private var lastBackup = 0.0
 
@@ -45,6 +47,32 @@ struct SettingsView: View {
                             .multilineTextAlignment(.trailing)
                             .onSubmit(saveOdometer)
                         Text("км").foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("Госномер")
+                        Spacer()
+                        TextField("А000АА 000", text: $plate)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .multilineTextAlignment(.trailing)
+                    }
+                    HStack {
+                        Text("VIN")
+                        Spacer()
+                        TextField("17 символов", text: $vin)
+                            .font(.body.monospaced())
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .multilineTextAlignment(.trailing)
+                            .onChange(of: vin) { _, v in
+                                let clean = String(v.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(17))
+                                if clean != v { vin = clean }
+                            }
+                    }
+                    .contextMenu {
+                        if !vin.isEmpty {
+                            Button("Скопировать VIN", systemImage: "doc.on.doc") { UIPasteboard.general.string = vin }
+                        }
                     }
                 }
                 .glassRows()

@@ -30,7 +30,8 @@ enum Backup {
     static let lastBackupKey = "lastBackupDate"
 
     private static let settingKeys = [AppTheme.storageKey, AppTheme.iconFollowsKey, Car.manualOdometerKey,
-                                      Car.fuelKey, Car.tankKey, Car.springKey, Car.autumnKey, Reminders.hourKey]
+                                      Car.fuelKey, Car.tankKey, Car.springKey, Car.autumnKey, Reminders.hourKey,
+                                      Car.vinKey, Car.plateKey]
 
     static func make(_ ctx: ModelContext) throws -> Data {
         let fuel = try ctx.fetch(FetchDescriptor<FuelEntry>())

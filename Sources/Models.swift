@@ -194,6 +194,8 @@ enum Car {
     static let tankKey = "tankVolume"
     static let springKey = "tiresSpringMonth"
     static let autumnKey = "tiresAutumnMonth"
+    static let vinKey = "carVIN"
+    static let plateKey = "carPlate"
 
     static var defaultFuel: String { UserDefaults.standard.string(forKey: fuelKey) ?? "92" }
     static var tankVolume: Double {
