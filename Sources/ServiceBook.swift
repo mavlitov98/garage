@@ -232,7 +232,7 @@ struct ServiceBookView: View {
     private func build() {
         let data = ServiceBook.make(log: log, fuel: fuel, odometer: currentOdometer(fuel: fuel, log: log), options: options)
         pdf = data
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Сервисная книжка Альмера.pdf")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Сервисная книжка \(Car.name).pdf")
         try? data.write(to: url)
         fileURL = url
     }

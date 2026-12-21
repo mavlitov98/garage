@@ -231,7 +231,7 @@ struct CarImage: View {
             .widgetAccentedRenderingMode(.desaturated)
             .scaledToFit()
             .shadow(color: .black.opacity(0.6), radius: 6, y: 5)
-            .accessibilityLabel("Альмера")
+            .accessibilityLabel("Гараж")
     }
 }
 

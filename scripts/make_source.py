@@ -12,24 +12,24 @@ import zipfile
 
 ipa, repo, tag, notes, out = sys.argv[1:6]
 with zipfile.ZipFile(ipa) as z:
-    info = plistlib.loads(z.read("Payload/Bortzhurnal.app/Info.plist"))
+    info = plistlib.loads(z.read("Payload/Garage.app/Info.plist"))
 
 version = info["CFBundleShortVersionString"]
-url = f"https://github.com/{repo}/releases/download/{tag}/Bortzhurnal.ipa"
+url = f"https://github.com/{repo}/releases/download/{tag}/Garage.ipa"
 date = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 size = os.path.getsize(ipa)
 icon = f"https://raw.githubusercontent.com/{repo}/main/Resources/Assets.xcassets/AppIcon.appiconset/icon.png"
-about = "Бортжурнал автомобиля: заправки, обслуживание, расходы, шины и документы. Данные хранятся только на телефоне."
+about = "Журнал автомобилей: заправки, обслуживание, расходы, шины и документы. Данные хранятся только на телефоне."
 
 source = {
-    "name": "Альмера",
-    "identifier": "local.bortzhurnal.source",
+    "name": "Гараж",
+    "identifier": "local.garage.source",
     "iconURL": icon,
     "apps": [{
         "name": info["CFBundleDisplayName"],
         "bundleIdentifier": info["CFBundleIdentifier"],
-        "developerName": "Bortzhurnal",
-        "subtitle": "Бортжурнал автомобиля",
+        "developerName": "Garage",
+        "subtitle": "Журнал ваших машин",
         "localizedDescription": about,
         "iconURL": icon,
         "tintColor": "6FD3FF",

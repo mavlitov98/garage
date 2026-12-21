@@ -9,7 +9,7 @@
 			<string>local.bortzhurnal.app</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>almera</string>
+				<string>garazh</string>
 			</array>
 		</dict>
 	</array>

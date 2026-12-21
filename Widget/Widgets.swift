@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 @main
-struct AlmeraWidgets: WidgetBundle {
+struct GarageWidgets: WidgetBundle {
     var body: some Widget {
         ServiceWidget()
         CarWidget()
@@ -26,7 +26,7 @@ struct WidgetFrame<Content: View>: View {
             if let s = entry.snap {
                 content(s, pal)
             } else {
-                EmptyHint(text: "Открой Альмеру", pal: pal)
+                EmptyHint(text: "Открой Гараж", pal: pal)
             }
         }
         .widgetURL(url)

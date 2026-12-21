@@ -25,7 +25,7 @@ enum SharedStore {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
     }
 
-    private static var snapshotURL: URL? { container?.appendingPathComponent("almera-widget.json") }
+    private static var snapshotURL: URL? { container?.appendingPathComponent("garazh-widget.json") }
 
     static func file(_ name: String) -> URL? { container?.appendingPathComponent(name) }
 
@@ -129,15 +129,15 @@ extension Color {
 
 /// Ссылки из виджетов в приложение
 enum DeepLink {
-    static let scheme = "almera"
-    static let overview = URL(string: "almera://overview")!
-    static let fuel = URL(string: "almera://fuel")!
-    static let newFuel = URL(string: "almera://fuel/new")!
-    static let newLog = URL(string: "almera://log/new")!
-    static let odometer = URL(string: "almera://odometer")!
-    static let docs = URL(string: "almera://docs")!
-    static let costs = URL(string: "almera://costs")!
+    static let scheme = "garazh"
+    static let overview = URL(string: "garazh://overview")!
+    static let fuel = URL(string: "garazh://fuel")!
+    static let newFuel = URL(string: "garazh://fuel/new")!
+    static let newLog = URL(string: "garazh://log/new")!
+    static let odometer = URL(string: "garazh://odometer")!
+    static let docs = URL(string: "garazh://docs")!
+    static let costs = URL(string: "garazh://costs")!
 
-    static func item(_ key: String) -> URL { URL(string: "almera://item/\(key)")! }
-    static func doc(_ id: UUID) -> URL { URL(string: "almera://doc/\(id.uuidString)")! }
+    static func item(_ key: String) -> URL { URL(string: "garazh://item/\(key)")! }
+    static func doc(_ id: UUID) -> URL { URL(string: "garazh://doc/\(id.uuidString)")! }
 }

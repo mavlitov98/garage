@@ -51,7 +51,7 @@ enum WidgetSync {
         s.docs = docs.map { (d: CarDocument) -> WDoc in
             var w = WDoc(id: d.id, title: d.title, isPDF: d.isPDF)
             if !d.isPDF, let data = d.data {
-                let name = "almera-doc-\(d.id.uuidString)-\(data.count).jpg"
+                let name = "garage-doc-\(d.id.uuidString)-\(data.count).jpg"
                 if let url = SharedStore.file(name) {
                     if !FileManager.default.fileExists(atPath: url.path), let img = UIImage(data: data) {
                         try? thumb(img)?.write(to: url, options: .atomic)

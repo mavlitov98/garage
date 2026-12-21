@@ -163,7 +163,7 @@ struct SettingsView: View {
                 .glassRows()
 
                 Section {
-                    Text("Альмера \(version)")
+                    Text("Гараж \(version)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
@@ -208,7 +208,7 @@ struct SettingsView: View {
                         Reminders.refresh(ctx)
                         message = "Данные восстановлены"
                     } catch {
-                        message = "Это не похоже на копию Альмеры"
+                        message = "Это не похоже на копию Гаража"
                     }
                     pendingRestore = nil
                 }
