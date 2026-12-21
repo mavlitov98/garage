@@ -2,14 +2,20 @@ import SwiftUI
 import SwiftData
 
 struct OverviewView: View {
-    @Query(sort: \ServiceItem.order) private var items: [ServiceItem]
-    @Query private var fuel: [FuelEntry]
-    @Query private var log: [LogEntry]
-    @Query private var docs: [CarDocument]
+    @Query(sort: \ServiceItem.order) private var itemsAll: [ServiceItem]
+    private var items: [ServiceItem] { itemsAll.mine }
+    @Query private var fuelAll: [FuelEntry]
+    private var fuel: [FuelEntry] { fuelAll.mine }
+    @Query private var logAll: [LogEntry]
+    private var log: [LogEntry] { logAll.mine }
+    @Query private var docsAll: [CarDocument]
+    private var docs: [CarDocument] { docsAll.mine }
     @AppStorage(Car.manualOdometerKey) private var manualOdometer = 0
     @Binding var path: NavigationPath
     @State private var showAll = false
     @State private var editOdometer = false
+    @State private var showCars = false
+    @AppStorage(Car.listKey) private var carsRaw = ""
 
     var body: some View {
         let odo = currentOdometer(fuel: fuel, log: log)
@@ -53,21 +59,36 @@ struct OverviewView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Car.name)
-                    .font(.system(size: 24, weight: .semibold))
-                    .tracking(-0.4)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text(Car.details)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.muted)
-                    .lineLimit(1)
+            Button { showCars = true } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(Car.name)
+                            .font(.system(size: 24, weight: .semibold))
+                            .tracking(-0.4)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Palette.muted)
+                    }
+                    if !Car.details.isEmpty {
+                        Text(Car.details)
+                            .font(.footnote)
+                            .foregroundStyle(Palette.muted)
+                            .lineLimit(1)
+                    }
+                }
+                .foregroundStyle(Palette.text)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("\(Car.name), сменить машину")
             Spacer(minLength: 0)
             SettingsGear()
         }
         .padding(.top, 8)
+        .sheet(isPresented: $showCars) { CarsSheet() }
     }
 
     // MARK: Пробег

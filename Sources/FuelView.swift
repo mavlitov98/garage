@@ -10,7 +10,8 @@ private struct FuelMonth: Identifiable {
 
 struct FuelView: View {
     @Environment(\.modelContext) private var ctx
-    @Query(sort: \FuelEntry.odometer, order: .reverse) private var entries: [FuelEntry]
+    @Query(sort: \FuelEntry.odometer, order: .reverse) private var entriesAll: [FuelEntry]
+    private var entries: [FuelEntry] { entriesAll.mine }
     @State private var editing: FuelEntry?
     @State private var adding = false
 

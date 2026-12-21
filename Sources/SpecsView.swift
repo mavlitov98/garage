@@ -4,7 +4,8 @@ import SwiftData
 /// Шпаргалка: что покупать для машины
 struct SpecsView: View {
     @Environment(\.modelContext) private var ctx
-    @Query(sort: \SpecEntry.order) private var specs: [SpecEntry]
+    @Query(sort: \SpecEntry.order) private var specsAll: [SpecEntry]
+    private var specs: [SpecEntry] { specsAll.mine }
     @AppStorage(Car.vinKey) private var vin = ""
     @AppStorage(Car.plateKey) private var plate = ""
     @State private var editing: SpecEntry?

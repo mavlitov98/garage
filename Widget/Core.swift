@@ -34,35 +34,29 @@ struct Pal {
         full = mode == .fullColor
     }
 
-    var fg: Color { full ? .white : .primary }
-    var sub: Color { full ? .white.opacity(0.6) : .secondary }
-    var accent: Color { full ? Color(rgb: theme.accent) : .primary }
-    var onAccent: Color { full && !theme.accentIsLight ? .white : .black }
-    var warn: Color { full ? Color(rgb: 0xFF9F0A) : .primary }
-    var red: Color { full ? Color(rgb: 0xFF5A5F) : .primary }
-    var glass: Color { full ? (theme.oled ? Color(rgb: 0x1C1C20) : .white.opacity(0.1)) : .white.opacity(0.16) }
-    var track: Color { full ? .white.opacity(0.14) : .white.opacity(0.2) }
+    var fg: Color { full ? Color(rgb: 0xECEDEE) : .primary }
+    var sub: Color { full ? Color(rgb: 0x858A91) : .secondary }
+    /// Главная кнопка: светлая заливка, тёмный текст
+    var accent: Color { full ? Color(rgb: 0xECEDEE) : .primary }
+    var onAccent: Color { full ? Color(rgb: theme.bg) : .black }
+    var warn: Color { full ? Color(rgb: 0xF2B544) : .primary }
+    var red: Color { full ? Color(rgb: 0xFF8A6B) : .primary }
+    var glass: Color { full ? Color(rgb: 0x16181B) : .white.opacity(0.16) }
+    var track: Color { full ? .white.opacity(0.1) : .white.opacity(0.2) }
 
-    func tint(_ hex: UInt32) -> Color { full ? Color(rgb: hex) : .primary }
+    /// Цвет значка: один для всех, кроме сроков
+    func tint(_ hex: UInt32) -> Color { fg }
 
     func statusColor(_ i: WItem) -> Color { i.overdue ? red : i.soon ? warn : sub }
-    func barColor(_ i: WItem) -> Color { i.overdue ? red : i.soon ? warn : accent }
+    func barColor(_ i: WItem) -> Color { i.overdue ? red : i.soon ? warn : fg }
+    func tone(_ i: WItem) -> Color { i.overdue ? red : i.soon ? warn : fg }
 }
 
 struct ThemeBackground: View {
     let theme: WTheme
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Color(rgb: theme.bg)
-            if let g = theme.glow {
-                Ellipse().fill(Color(rgb: g))
-                    .frame(width: 280, height: 200)
-                    .blur(radius: 60)
-                    .opacity(0.75)
-                    .offset(y: -110)
-            }
-        }
+        Color(rgb: theme.bg)
     }
 }
 
@@ -141,11 +135,10 @@ struct ItemTile: View {
     var size: CGFloat = 32
 
     var body: some View {
-        Glyph(name: item.glyph, size: size * 0.62)
-            .foregroundStyle(pal.tint(item.color))
+        Glyph(name: item.glyph, size: size * 0.58)
+            .foregroundStyle(pal.tone(item))
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.31, style: .continuous)
-                .fill(pal.full ? Color(rgb: item.color).opacity(0.15) : .white.opacity(0.16)))
+            .background(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).fill(pal.glass))
     }
 }
 
@@ -180,13 +173,13 @@ struct ItemRow: View {
             VStack(spacing: 7) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(useShort ? item.short : item.title)
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(pal.fg).lineLimit(1)
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(pal.fg).lineLimit(1)
                     Spacer(minLength: 4)
                     Text(item.status)
-                        .font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                        .font(.system(size: 11, weight: .regular, design: .monospaced))
                         .foregroundStyle(pal.statusColor(item)).lineLimit(1)
                 }
-                Bar(ratio: item.fraction ?? 0, color: pal.barColor(item), pal: pal)
+                Bar(ratio: item.fraction ?? 0, color: pal.barColor(item), pal: pal, height: 3)
             }
         }
     }
@@ -221,17 +214,6 @@ struct EmptyHint: View {
             .foregroundStyle(pal.sub)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-struct CarImage: View {
-    var body: some View {
-        Image("Car")
-            .resizable()
-            .widgetAccentedRenderingMode(.desaturated)
-            .scaledToFit()
-            .shadow(color: .black.opacity(0.6), radius: 6, y: 5)
-            .accessibilityLabel("Гараж")
     }
 }
 

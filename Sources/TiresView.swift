@@ -43,9 +43,12 @@ enum TireMath {
 
 struct TiresView: View {
     @Environment(\.modelContext) private var ctx
-    @Query(sort: \TireSet.order) private var sets: [TireSet]
-    @Query private var log: [LogEntry]
-    @Query private var fuel: [FuelEntry]
+    @Query(sort: \TireSet.order) private var setsAll: [TireSet]
+    private var sets: [TireSet] { setsAll.mine }
+    @Query private var logAll: [LogEntry]
+    private var log: [LogEntry] { logAll.mine }
+    @Query private var fuelAll: [FuelEntry]
+    private var fuel: [FuelEntry] { fuelAll.mine }
     @State private var editing: TireSet?
     @State private var adding = false
 

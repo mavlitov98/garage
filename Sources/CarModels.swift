@@ -4,6 +4,8 @@ import SwiftData
 /// Документ на машину: СТС, права, полис… Фото или PDF
 @Model
 final class CarDocument {
+    /// Машина, к которой относится запись
+    var carID: UUID? = nil
     var id: UUID = UUID()
     var title: String = ""
     @Attribute(.externalStorage) var data: Data?
@@ -12,6 +14,7 @@ final class CarDocument {
     var created: Date = Date()
 
     init(title: String, data: Data?, isPDF: Bool, order: Int) {
+        self.carID = Car.currentID
         self.title = title
         self.data = data
         self.isPDF = isPDF
@@ -22,6 +25,8 @@ final class CarDocument {
 /// Строка шпаргалки: «Масло — 5W-30»
 @Model
 final class SpecEntry {
+    /// Машина, к которой относится запись
+    var carID: UUID? = nil
     var id: UUID = UUID()
     var group: String = SpecGroup.engine.rawValue
     var title: String = ""
@@ -29,6 +34,7 @@ final class SpecEntry {
     var order: Int = 0
 
     init(group: SpecGroup, title: String, value: String = "", order: Int) {
+        self.carID = Car.currentID
         self.group = group.rawValue
         self.title = title
         self.value = value
@@ -65,6 +71,8 @@ enum SpecGroup: String, CaseIterable, Identifiable {
 /// Комплект резины
 @Model
 final class TireSet {
+    /// Машина, к которой относится запись
+    var carID: UUID? = nil
     var id: UUID = UUID()
     var title: String = ""
     var summer: Bool = true
@@ -82,6 +90,7 @@ final class TireSet {
     var order: Int = 0
 
     init(title: String, summer: Bool, order: Int) {
+        self.carID = Car.currentID
         self.title = title
         self.summer = summer
         self.order = order
@@ -99,8 +108,8 @@ final class TireSet {
 }
 
 enum CarDefaults {
-    private static let specsKey = "specsSeeded"
-    private static let tiresKey = "tiresSeeded"
+    private static var specsKey: String { Car.key("specsSeeded") }
+    private static var tiresKey: String { Car.key("tiresSeeded") }
 
     /// Шпаргалка и два комплекта резины при первом запуске
     static func seedIfNeeded(_ ctx: ModelContext) {

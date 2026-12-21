@@ -6,6 +6,10 @@ import UserNotifications
 struct GarageApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
+    init() {
+        Car.migrateIfNeeded(Self.store.mainContext)
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -52,6 +56,7 @@ struct RootView: View {
     @State private var addLog = false
     @State private var showSettings = false
     @AppStorage(AppTheme.storageKey) private var themeRaw = AppTheme.graphite.rawValue
+    @AppStorage(Car.currentKey) private var carRaw = ""
 
     var body: some View {
         TabView(selection: $tab) {
@@ -68,7 +73,7 @@ struct RootView: View {
                 Color.clear
             }
         }
-        .id(themeRaw)
+        .id(themeRaw + carRaw)
         .tint(AppTheme.current.accent)
         .environment(\.showAppSettings, { showSettings = true })
         .onChange(of: tab) { old, new in
@@ -85,6 +90,10 @@ struct RootView: View {
             if p == .background { WidgetSync.update(ctx) }
         }
         .onChange(of: themeRaw) { _, _ in WidgetSync.update(ctx) }
+        .onChange(of: carRaw) { _, _ in
+            overviewPath = NavigationPath()
+            Reminders.refresh(ctx)
+        }
         .onOpenURL { handleLink($0) }
         .task {
             DefaultItems.seedIfNeeded(ctx)

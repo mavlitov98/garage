@@ -7,16 +7,17 @@ import WidgetKit
 enum WidgetSync {
     static func update(_ ctx: ModelContext) {
         let cal = Calendar.current
-        let items = (try? ctx.fetch(FetchDescriptor<ServiceItem>(sortBy: [SortDescriptor(\.order)]))) ?? []
-        let fuel = (try? ctx.fetch(FetchDescriptor<FuelEntry>())) ?? []
-        let log = (try? ctx.fetch(FetchDescriptor<LogEntry>())) ?? []
-        let docs = (try? ctx.fetch(FetchDescriptor<CarDocument>(sortBy: [SortDescriptor(\.order)]))) ?? []
+        let items = ((try? ctx.fetch(FetchDescriptor<ServiceItem>(sortBy: [SortDescriptor(\.order)]))) ?? []).mine
+        let fuel = ((try? ctx.fetch(FetchDescriptor<FuelEntry>())) ?? []).mine
+        let log = ((try? ctx.fetch(FetchDescriptor<LogEntry>())) ?? []).mine
+        let docs = ((try? ctx.fetch(FetchDescriptor<CarDocument>(sortBy: [SortDescriptor(\.order)]))) ?? []).mine
         let odo = currentOdometer(fuel: fuel, log: log)
         let stats = FuelStats(fuel)
         let perDay = Mileage.perDay(fuel: fuel, log: log)
 
         var s = CarSnapshot()
         s.theme = AppTheme.current.rawValue
+        s.carName = Car.name
         s.odometer = odo
         s.perDay = perDay
         s.consumption = stats.average()
@@ -118,8 +119,10 @@ enum WidgetSync {
 struct OdometerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx
-    @Query private var fuel: [FuelEntry]
-    @Query private var log: [LogEntry]
+    @Query private var fuelAll: [FuelEntry]
+    private var fuel: [FuelEntry] { fuelAll.mine }
+    @Query private var logAll: [LogEntry]
+    private var log: [LogEntry] { logAll.mine }
     @State private var text = ""
     @FocusState private var focused: Bool
 

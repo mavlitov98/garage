@@ -33,7 +33,8 @@ private struct LogMonth: Identifiable {
 
 struct LogView: View {
     @Environment(\.modelContext) private var ctx
-    @Query(sort: \LogEntry.date, order: .reverse) private var entries: [LogEntry]
+    @Query(sort: \LogEntry.date, order: .reverse) private var entriesAll: [LogEntry]
+    private var entries: [LogEntry] { entriesAll.mine }
     @State private var filter: LogFilter = .all
     @State private var editing: LogEntry?
     @State private var previewURL: URL?

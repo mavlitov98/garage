@@ -186,8 +186,10 @@ enum ServiceBook {
 }
 
 struct ServiceBookView: View {
-    @Query private var log: [LogEntry]
-    @Query private var fuel: [FuelEntry]
+    @Query private var logAll: [LogEntry]
+    private var log: [LogEntry] { logAll.mine }
+    @Query private var fuelAll: [FuelEntry]
+    private var fuel: [FuelEntry] { fuelAll.mine }
     @State private var options = ServiceBookOptions()
     @State private var pdf: Data?
     @State private var fileURL: URL?

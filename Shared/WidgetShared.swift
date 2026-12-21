@@ -78,6 +78,7 @@ struct WCost: Codable, Hashable {
 struct CarSnapshot: Codable {
     var updated: Date = .now
     var theme: String = "graphite"
+    var carName: String?
     var odometer: Int = 0
     var perDay: Double?
     var consumption: Double?
@@ -111,7 +112,7 @@ struct WTheme {
         case "emerald": WTheme(bg: 0x04110D, glow: 0x0E8F6E, accent: 0x22C38E)
         case "sunset": WTheme(bg: 0x120906, glow: 0xC2551E, accent: 0xFF9F45)
         case "amethyst": WTheme(bg: 0x0D0817, glow: 0x6A35D0, accent: 0xBF8CFF)
-        default: WTheme(bg: 0x0B0C0F, glow: 0x3A4152, accent: 0x6FD3FF)
+        default: WTheme(bg: 0x0C0D0F, glow: 0x3A4152, accent: 0x6FD3FF)
         }
     }
 

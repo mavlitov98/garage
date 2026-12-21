@@ -19,10 +19,24 @@ enum Reminders {
     static func refresh(_ ctx: ModelContext) {
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
-        let items = (try? ctx.fetch(FetchDescriptor<ServiceItem>())) ?? []
-        let fuel = (try? ctx.fetch(FetchDescriptor<FuelEntry>())) ?? []
-        let log = (try? ctx.fetch(FetchDescriptor<LogEntry>())) ?? []
-        let odo = currentOdometer(fuel: fuel, log: log)
+        let allItems = (try? ctx.fetch(FetchDescriptor<ServiceItem>())) ?? []
+        let allFuel = (try? ctx.fetch(FetchDescriptor<FuelEntry>())) ?? []
+        let allLog = (try? ctx.fetch(FetchDescriptor<LogEntry>())) ?? []
+        let cars = Car.all
+        for (n, car) in cars.enumerated() {
+            // У первой машины прежние идентификаторы, чтобы напоминания не повторились после обновления
+            let prefix = n == 0 ? "" : "\(car.id.uuidString)-"
+            let title: (ServiceItem) -> String = { cars.count > 1 ? "\($0.title), \(car.name)" : $0.title }
+            schedule(items: allItems.of(car.id), fuel: allFuel.of(car.id), log: allLog.of(car.id),
+                     odometerKey: Car.key("manualOdometer", for: car.id), prefix: prefix, title: title)
+        }
+        WidgetSync.update(ctx)
+    }
+
+    private static func schedule(items: [ServiceItem], fuel: [FuelEntry], log: [LogEntry], odometerKey: String,
+                                 prefix: String, title: (ServiceItem) -> String) {
+        let manual = UserDefaults.standard.integer(forKey: odometerKey)
+        let odo = max(manual, fuel.map(\.odometer).max() ?? 0, log.map(\.odometer).max() ?? 0)
         let perDay = Mileage.perDay(fuel: fuel, log: log)
         let cal = Calendar.current
 
@@ -32,13 +46,13 @@ enum Reminders {
             // По пробегу: близко к замене — напомнить завтра утром (один раз на каждую замену)
             if let left = st.kmLeft, left <= item.remindKm {
                 // Дата напоминания запоминается, чтобы оно не сдвигалось и не повторялось
-                let mark = "kmNotified-\(item.key)-\(item.lastKm)"
+                let mark = "kmNotified-\(prefix)\(item.key)-\(item.lastKm)"
                 let saved = UserDefaults.standard.object(forKey: mark) as? Date
                 let when = saved ?? (cal.date(byAdding: .day, value: 1, to: .now) ?? .now)
                 if saved == nil { UserDefaults.standard.set(when, forKey: mark) }
                 if cal.startOfDay(for: when) >= cal.startOfDay(for: .now) {
                     let body = left <= 0 ? "Пора менять: пробег вышел" : "Осталось \(left.km)"
-                    schedule(id: "km-\(item.key)", title: item.title, body: body, at: when)
+                    schedule(id: "\(prefix)km-\(item.key)", title: title(item), body: body, at: when)
                 }
             }
 
@@ -46,7 +60,7 @@ enum Reminders {
             if st.byKm, let left = st.kmLeft, left > item.remindKm, let perDay {
                 let est = Mileage.date(afterKm: left, perDay: perDay)
                 if let d = cal.date(byAdding: .day, value: -7, to: est), d > .now {
-                    schedule(id: "fc-\(item.key)", title: item.title,
+                    schedule(id: "\(prefix)fc-\(item.key)", title: title(item),
                              body: "Примерно через неделю пора менять, \(Mileage.text(est))", at: d)
                 }
             }
@@ -66,11 +80,9 @@ enum Reminders {
                 case .season: body = days == 0 ? "Пора менять резину" : "Через неделю пора менять резину"
                 case .interval: body = days == 0 ? "Пора менять по сроку" : "Через неделю пора менять по сроку"
                 }
-                schedule(id: "\(item.key)-\(days)", title: item.title, body: body, at: d)
+                schedule(id: "\(prefix)\(item.key)-\(days)", title: title(item), body: body, at: d)
             }
         }
-
-        WidgetSync.update(ctx)
     }
 
     private static func schedule(id: String, title: String, body: String, at date: Date) {

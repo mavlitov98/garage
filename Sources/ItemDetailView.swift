@@ -4,8 +4,10 @@ import SwiftData
 struct ItemDetailView: View {
     @Bindable var item: ServiceItem
     @Environment(\.modelContext) private var ctx
-    @Query private var fuel: [FuelEntry]
-    @Query(sort: \LogEntry.date, order: .reverse) private var log: [LogEntry]
+    @Query private var fuelAll: [FuelEntry]
+    private var fuel: [FuelEntry] { fuelAll.mine }
+    @Query(sort: \LogEntry.date, order: .reverse) private var logAll: [LogEntry]
+    private var log: [LogEntry] { logAll.mine }
     @State private var editing: LogEntry?
     @State private var justDone = false
 

@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 /// Документы на машину: открываются без интернета
 struct DocsView: View {
     @Environment(\.modelContext) private var ctx
-    @Query(sort: \CarDocument.order) private var docs: [CarDocument]
+    @Query(sort: \CarDocument.order) private var docsAll: [CarDocument]
+    private var docs: [CarDocument] { docsAll.mine }
     @State private var editing: CarDocument?
     @State private var adding = false
     @State private var viewing: CarDocument?

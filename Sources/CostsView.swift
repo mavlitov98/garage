@@ -28,8 +28,10 @@ struct CostItem {
 }
 
 struct CostsView: View {
-    @Query private var fuel: [FuelEntry]
-    @Query private var log: [LogEntry]
+    @Query private var fuelAll: [FuelEntry]
+    private var fuel: [FuelEntry] { fuelAll.mine }
+    @Query private var logAll: [LogEntry]
+    private var log: [LogEntry] { logAll.mine }
     @State private var year = Date.now.year
 
     var body: some View {

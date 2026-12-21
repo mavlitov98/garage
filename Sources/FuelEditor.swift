@@ -4,8 +4,10 @@ import SwiftData
 struct FuelEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx
-    @Query private var all: [FuelEntry]
-    @Query private var log: [LogEntry]
+    @Query private var allAll: [FuelEntry]
+    private var all: [FuelEntry] { allAll.mine }
+    @Query private var logAll: [LogEntry]
+    private var log: [LogEntry] { logAll.mine }
 
     let entry: FuelEntry?
 

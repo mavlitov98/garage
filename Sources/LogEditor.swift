@@ -6,9 +6,12 @@ import UniformTypeIdentifiers
 struct LogEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx
-    @Query(sort: \ServiceItem.order) private var items: [ServiceItem]
-    @Query private var fuel: [FuelEntry]
-    @Query private var log: [LogEntry]
+    @Query(sort: \ServiceItem.order) private var itemsAll: [ServiceItem]
+    private var items: [ServiceItem] { itemsAll.mine }
+    @Query private var fuelAll: [FuelEntry]
+    private var fuel: [FuelEntry] { fuelAll.mine }
+    @Query private var logAll: [LogEntry]
+    private var log: [LogEntry] { logAll.mine }
 
     let entry: LogEntry?
 

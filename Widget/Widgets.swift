@@ -79,24 +79,24 @@ struct ServiceView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 ZStack {
-                    Circle().stroke(pal.track, lineWidth: 4)
+                    Circle().stroke(pal.track, lineWidth: 3)
                     Circle().trim(from: 0, to: min(1, i.fraction ?? 0))
-                        .stroke(pal.full ? Color(rgb: i.color) : pal.fg, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .stroke(pal.barColor(i), style: StrokeStyle(lineWidth: 3, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .widgetAccentable()
-                    Glyph(name: i.glyph, size: 26).foregroundStyle(pal.tint(i.color))
+                    Glyph(name: i.glyph, size: 24).foregroundStyle(pal.tone(i))
                 }
                 .frame(width: 52, height: 52)
                 Spacer()
                 if let f = i.fraction {
                     Text("\(Int((min(f, 1) * 100).rounded()))%")
-                        .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(pal.sub)
+                        .font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(pal.sub)
                 }
             }
             Spacer(minLength: 0)
             Text(i.short).font(.system(size: 13, weight: .semibold)).foregroundStyle(pal.sub).lineLimit(1)
             Text(i.status)
-                .font(.system(size: 20, weight: .bold)).monospacedDigit()
+                .font(.system(size: 20, weight: .medium, design: .monospaced))
                 .foregroundStyle(i.overdue ? pal.red : i.soon ? pal.warn : pal.fg)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .padding(.top, 2)
@@ -118,10 +118,10 @@ struct ServiceView: View {
     private func large(_ s: CarSnapshot, _ pal: Pal) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Обслуживание").font(.system(size: 15, weight: .bold)).foregroundStyle(pal.fg)
+                Text("Обслуживание").font(.system(size: 15, weight: .semibold)).foregroundStyle(pal.fg)
                 Spacer()
                 if s.odometer > 0 {
-                    Text(s.odometer.kmW).font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(pal.sub)
+                    Text(s.odometer.kmW).font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(pal.sub)
                 }
             }
             .padding(.bottom, 4)
@@ -145,7 +145,7 @@ struct ServiceView: View {
     private func rect(_ i: WItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(i.title).font(.system(size: 13, weight: .bold)).lineLimit(1)
-            Text(i.status).font(.system(size: 17, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(i.status).font(.system(size: 17, weight: .medium, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.7)
             Text(i.hint).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -194,64 +194,71 @@ struct CarView: View {
 
     private func odo(_ s: CarSnapshot, _ pal: Pal, size: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text("Пробег").font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.sub)
+            Text("Пробег").font(.system(size: 12, weight: .regular)).foregroundStyle(pal.sub)
             Text(s.odometer > 0 ? s.odometer.kmW : "нет данных")
-                .font(.system(size: size, weight: .heavy)).monospacedDigit()
+                .font(.system(size: size, weight: .medium, design: .monospaced))
                 .foregroundStyle(pal.fg).lineLimit(1).minimumScaleFactor(0.6)
             if let d = s.perDay {
-                Text("≈ \(Int(d.rounded())) км в день")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(pal.accent)
-                    .widgetAccentable()
+                Text("\(Int(d.rounded())) км в день")
+                    .font(.system(size: 11, weight: .regular)).foregroundStyle(pal.sub)
             }
         }
     }
 
+    private func carTitle(_ s: CarSnapshot, _ pal: Pal) -> some View {
+        Text(s.carName ?? "Гараж")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(pal.fg)
+            .lineLimit(1)
+    }
+
     private func small(_ s: CarSnapshot, _ pal: Pal) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            CarImage().frame(maxWidth: .infinity, maxHeight: 64, alignment: .leading)
+            carTitle(s, pal)
             Spacer(minLength: 0)
             odo(s, pal, size: 22)
         }
     }
 
     private func medium(_ s: CarSnapshot, _ pal: Pal) -> some View {
-        HStack(spacing: 10) {
-            CarImage().frame(maxWidth: .infinity, maxHeight: .infinity)
-            VStack(alignment: .leading, spacing: 0) {
-                odo(s, pal, size: 24)
+        VStack(alignment: .leading, spacing: 0) {
+            carTitle(s, pal)
+            Spacer(minLength: 0)
+            HStack(alignment: .bottom, spacing: 12) {
+                odo(s, pal, size: 30)
                 Spacer(minLength: 0)
                 Link(destination: DeepLink.odometer) { Pill(title: "Пробег", pal: pal, prominent: true) }
+                    .frame(width: 112)
             }
-            .frame(width: 150)
         }
     }
 
     private func large(_ s: CarSnapshot, _ pal: Pal) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            CarImage().frame(maxWidth: .infinity).frame(height: 118)
+            carTitle(s, pal)
             HStack(alignment: .bottom) {
-                odo(s, pal, size: 28)
+                odo(s, pal, size: 30)
                 Spacer()
                 if let c = s.consumption {
                     VStack(alignment: .trailing, spacing: 1) {
                         Text("Расход").font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.sub)
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text("\(c.dec1) л").font(.system(size: 17, weight: .bold)).foregroundStyle(pal.accent)
+                            Text("\(c.dec1) л").font(.system(size: 17, weight: .medium, design: .monospaced)).foregroundStyle(pal.fg)
                             Text("/100 км").font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.sub)
                         }
                     }
                 }
             }
-            .padding(.top, 8)
+            .padding(.top, 16)
             Spacer(minLength: 0)
-            ForEach(Array(s.items.prefix(3).enumerated()), id: \.offset) { _, i in
+            ForEach(Array(s.items.prefix(4).enumerated()), id: \.offset) { _, i in
                 Rectangle().fill(pal.track).frame(height: 0.5)
                 Link(destination: DeepLink.item(i.key)) {
                     HStack(spacing: 10) {
-                        Glyph(name: i.glyph, size: 18).foregroundStyle(pal.tint(i.color))
+                        Glyph(name: i.glyph, size: 18).foregroundStyle(pal.tone(i))
                         Text(i.short).font(.system(size: 13, weight: .semibold)).foregroundStyle(pal.fg).lineLimit(1)
                         Spacer()
-                        Text(i.status).font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                        Text(i.status).font(.system(size: 11, weight: .medium, design: .monospaced))
                             .foregroundStyle(pal.statusColor(i))
                     }
                     .frame(height: 36)
@@ -270,7 +277,7 @@ struct CarView: View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                Text("\(s.odometer / 1000)").font(.system(size: 16, weight: .bold)).monospacedDigit()
+                Text("\(s.odometer / 1000)").font(.system(size: 16, weight: .medium, design: .monospaced))
                 Text("тыс км").font(.system(size: 8, weight: .semibold))
             }
         }
@@ -308,7 +315,7 @@ struct FuelView: View {
         VStack(alignment: .leading, spacing: 1) {
             Text("Расход").font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.sub)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(s.consumption.map(\.dec1) ?? "нет").font(.system(size: size, weight: .bold)).monospacedDigit()
+                Text(s.consumption.map(\.dec1) ?? "нет").font(.system(size: size, weight: .medium, design: .monospaced))
                     .foregroundStyle(pal.fg)
                 Text(size > 24 ? "л/100 км" : "л/100").font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.sub)
             }
@@ -348,7 +355,7 @@ struct FuelView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(x.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.sub).lineLimit(1)
                         Spacer(minLength: 4)
-                        Text(x.1).font(.system(size: 15, weight: .bold)).monospacedDigit().foregroundStyle(pal.fg)
+                        Text(x.1).font(.system(size: 15, weight: .medium, design: .monospaced)).foregroundStyle(pal.fg)
                     }
                 }
             }
@@ -377,7 +384,7 @@ struct FuelView: View {
                 HStack(alignment: .bottom, spacing: 8) {
                     ForEach(Array(h.enumerated()), id: \.offset) { n, v in
                         VStack(spacing: 5) {
-                            Text(v.dec1).font(.system(size: 10, weight: .semibold)).monospacedDigit().foregroundStyle(pal.sub)
+                            Text(v.dec1).font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(pal.sub)
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .fill(n == h.count - 1 ? pal.accent : pal.track)
                                 .frame(height: max(6, 80 * (v - lo) / max(0.1, hi - lo)))
@@ -397,7 +404,7 @@ struct FuelView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(x.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.sub)
                     Spacer()
-                    Text(x.1).font(.system(size: 14, weight: .bold)).monospacedDigit().foregroundStyle(pal.fg)
+                    Text(x.1).font(.system(size: 14, weight: .medium, design: .monospaced)).foregroundStyle(pal.fg)
                 }
                 .frame(height: 30)
             }
@@ -437,11 +444,10 @@ struct DocsView: View {
             if let d = s.deadlines.first {
                 let n = daysLeft(d.date, from: entry.date)
                 VStack(alignment: .leading, spacing: 0) {
-                    Glyph(name: "ico-osago", size: 24)
-                        .foregroundStyle(pal.tint(0x4CD964))
+                    Glyph(name: "ico-osago", size: 22)
+                        .foregroundStyle(n < 0 ? pal.red : n <= 14 ? pal.warn : pal.fg)
                         .frame(width: 40, height: 40)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(pal.full ? Color(rgb: 0x4CD964).opacity(0.15) : .white.opacity(0.16)))
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(pal.glass))
                     Spacer(minLength: 0)
                     Text(d.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(pal.sub).lineLimit(1)
                     Text(n < 0 ? "закончился" : "до \(d.date.longDay)")
@@ -534,7 +540,7 @@ struct DocTile: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
-            Text(doc.title).font(.system(size: 12, weight: .bold)).foregroundStyle(pal.fg).lineLimit(1)
+            Text(doc.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.fg).lineLimit(1)
         }
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -574,7 +580,7 @@ struct CostsView: View {
     private func header(_ s: CarSnapshot, _ pal: Pal, size: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text("\(String(s.year)) год").font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.sub)
-            Text(s.yearTotal.rubW).font(.system(size: size, weight: .bold)).monospacedDigit().foregroundStyle(pal.fg)
+            Text(s.yearTotal.rubW).font(.system(size: size, weight: .medium, design: .monospaced)).foregroundStyle(pal.fg)
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
     }
@@ -615,7 +621,7 @@ struct CostsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 header(s, pal, size: 22)
                 Text("\((s.yearTotal / Double(max(1, currentMonth))).rubW) в месяц")
-                    .font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(pal.sub).padding(.top, 3)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(pal.sub).padding(.top, 3)
                 if let k = s.yearPerKm {
                     Text("\(k.dec1) ₽ за км").font(.system(size: 11, weight: .medium)).foregroundStyle(pal.sub).padding(.top, 2)
                 }
@@ -634,7 +640,7 @@ struct CostsView: View {
                 if let k = s.yearPerKm {
                     VStack(alignment: .trailing, spacing: 1) {
                         Text("за км").font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.sub)
-                        Text("\(k.dec1) ₽").font(.system(size: 15, weight: .bold)).foregroundStyle(pal.fg).padding(.top, 3)
+                        Text("\(k.dec1) ₽").font(.system(size: 15, weight: .medium, design: .monospaced)).foregroundStyle(pal.fg).padding(.top, 3)
                     }
                 }
             }
@@ -642,7 +648,7 @@ struct CostsView: View {
             Spacer(minLength: 0)
             ForEach(Array(s.costs.prefix(4).enumerated()), id: \.offset) { n, c in
                 HStack(spacing: 8) {
-                    Circle().fill(pal.full ? Color(rgb: c.color) : .white.opacity([1, 0.7, 0.45, 0.28][n]))
+                    Circle().fill(Color.white.opacity([0.9, 0.6, 0.4, 0.25][n]))
                         .frame(width: 8, height: 8)
                     Text(c.title).font(.system(size: 12, weight: .medium)).foregroundStyle(pal.fg).lineLimit(1)
                     Spacer()
@@ -650,7 +656,7 @@ struct CostsView: View {
                         Text("\(Int((c.sum / s.yearTotal * 100).rounded()))%")
                             .font(.system(size: 11, weight: .medium)).foregroundStyle(pal.sub)
                     }
-                    Text(c.sum.rubW).font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(pal.fg)
+                    Text(c.sum.rubW).font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(pal.fg)
                         .frame(width: 80, alignment: .trailing)
                 }
                 .frame(height: 26)

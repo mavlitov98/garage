@@ -5,9 +5,12 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var ctx
-    @Query(sort: \ServiceItem.order) private var items: [ServiceItem]
-    @Query private var fuel: [FuelEntry]
-    @Query private var log: [LogEntry]
+    @Query(sort: \ServiceItem.order) private var itemsAll: [ServiceItem]
+    private var items: [ServiceItem] { itemsAll.mine }
+    @Query private var fuelAll: [FuelEntry]
+    private var fuel: [FuelEntry] { fuelAll.mine }
+    @Query private var logAll: [LogEntry]
+    private var log: [LogEntry] { logAll.mine }
 
     @AppStorage(AppTheme.storageKey) private var themeRaw = AppTheme.graphite.rawValue
     @AppStorage(Car.fuelKey) private var defaultFuel = "92"
@@ -25,20 +28,19 @@ struct SettingsView: View {
     @State private var showImport = false
     @State private var pendingRestore: Data?
     @State private var message: String?
+    @State private var carName = Car.name
+    @State private var carDetails = Car.details
 
     var body: some View {
         let theme = AppTheme(rawValue: themeRaw) ?? .graphite
         NavigationStack {
             Form {
                 Section("Машина") {
-                    HStack(spacing: 14) {
-                        Image("Car").resizable().scaledToFit().frame(width: 96)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(Car.name).font(.body.weight(.semibold))
-                            Text(Car.details).font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 4)
+                    TextField("Название", text: $carName)
+                        .font(.body.weight(.semibold))
+                        .onChange(of: carName) { _, v in renameCar(name: v, details: nil) }
+                    TextField("Год, двигатель, коробка", text: $carDetails)
+                        .onChange(of: carDetails) { _, v in renameCar(name: nil, details: v) }
                     HStack {
                         Text("Пробег сейчас")
                         Spacer()
@@ -233,6 +235,13 @@ struct SettingsView: View {
     }
 
     /// Ручной пробег: если ввели больше известного
+    private func renameCar(name: String?, details: String?) {
+        guard var car = Car.current else { return }
+        if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { car.name = name }
+        if let details { car.details = details }
+        Car.update(car)
+    }
+
     private func saveOdometer() {
         guard let v = parseInt(odoText), v > 0 else { return }
         if v > currentOdometer(fuel: fuel, log: log) || UserDefaults.standard.integer(forKey: Car.manualOdometerKey) > 0 {
@@ -245,7 +254,8 @@ struct SettingsView: View {
 /// Все пункты обслуживания: включить, выключить, открыть
 struct ItemsListView: View {
     @Environment(\.modelContext) private var ctx
-    @Query(sort: \ServiceItem.order) private var items: [ServiceItem]
+    @Query(sort: \ServiceItem.order) private var itemsAll: [ServiceItem]
+    private var items: [ServiceItem] { itemsAll.mine }
 
     var body: some View {
         Form {

@@ -4,6 +4,8 @@ import SwiftData
 /// Заправка
 @Model
 final class FuelEntry {
+    /// Машина, к которой относится запись
+    var carID: UUID? = nil
     var id: UUID = UUID()
     var date: Date = Date()
     var liters: Double = 0
@@ -18,6 +20,7 @@ final class FuelEntry {
     var note: String = ""
 
     init(date: Date, liters: Double, odometer: Int, cost: Double, fuel: String, full: Bool) {
+        self.carID = Car.currentID
         self.date = date
         self.liters = liters
         self.odometer = odometer
@@ -69,6 +72,8 @@ enum LogKind: String, CaseIterable, Identifiable {
 /// Запись в журнале: ремонт, обслуживание, страховка и т. п.
 @Model
 final class LogEntry {
+    /// Машина, к которой относится запись
+    var carID: UUID? = nil
     var id: UUID = UUID()
     var date: Date = Date()
     /// Пробег, км (0 — не указан)
@@ -83,6 +88,7 @@ final class LogEntry {
     var attachmentIsPDF: Bool = false
 
     init(date: Date, odometer: Int, title: String, kind: LogKind, cost: Double, itemKey: String = "") {
+        self.carID = Car.currentID
         self.date = date
         self.odometer = odometer
         self.title = title
@@ -110,6 +116,8 @@ enum ItemMode: String {
 /// Пункт обслуживания: масло, фильтры, резина, ОСАГО…
 @Model
 final class ServiceItem {
+    /// Машина, к которой относится запись
+    var carID: UUID? = nil
     var key: String = ""
     var title: String = ""
     var symbol: String = "wrench.fill"
@@ -133,6 +141,7 @@ final class ServiceItem {
 
     init(key: String, title: String, symbol: String, mode: ItemMode, km: Int = 0, months: Int = 0,
          remindKm: Int = 1000, color: Int, order: Int, enabled: Bool = true) {
+        self.carID = Car.currentID
         self.key = key
         self.title = title
         self.symbol = symbol
@@ -181,7 +190,7 @@ enum DefaultItems {
 
     /// Создаёт пункты при первом запуске, а потом добавляет новые и обновляет значки
     static func seedIfNeeded(_ ctx: ModelContext) {
-        let existing = (try? ctx.fetch(FetchDescriptor<ServiceItem>())) ?? []
+        let existing = ((try? ctx.fetch(FetchDescriptor<ServiceItem>())) ?? []).mine
         guard !existing.isEmpty else {
             make().forEach(ctx.insert)
             try? ctx.save()
@@ -199,18 +208,86 @@ enum DefaultItems {
     }
 }
 
-/// Данные о машине и настройки
-enum Car {
-    static let name = "Nissan Almera Classic"
-    static let details = "2011, 1.6, АКПП, чёрный"
+/// Машина в гараже
+struct Vehicle: Codable, Identifiable, Hashable {
+    var id: UUID = UUID()
+    var name: String
+    var details: String = ""
+}
 
-    static let manualOdometerKey = "manualOdometer"
-    static let fuelKey = "defaultFuel"
-    static let tankKey = "tankVolume"
+/// Записи, которые относятся к одной машине
+protocol CarOwned {
+    var carID: UUID? { get }
+}
+
+extension FuelEntry: CarOwned {}
+extension LogEntry: CarOwned {}
+extension ServiceItem: CarOwned {}
+extension CarDocument: CarOwned {}
+extension SpecEntry: CarOwned {}
+extension TireSet: CarOwned {}
+
+extension Array where Element: CarOwned {
+    /// Только записи выбранной машины
+    var mine: [Element] {
+        let id = Car.currentID
+        return filter { $0.carID == id }
+    }
+
+    func of(_ car: UUID) -> [Element] { filter { $0.carID == car } }
+}
+
+/// Машины, выбранная машина и её настройки. Настройки машины хранятся с её id в ключе
+enum Car {
+    static let listKey = "cars"
+    static let currentKey = "currentCar"
     static let springKey = "tiresSpringMonth"
     static let autumnKey = "tiresAutumnMonth"
-    static let vinKey = "carVIN"
-    static let plateKey = "carPlate"
+
+    /// Ключи настроек, у каждой машины свои
+    static let perCarKeys = ["manualOdometer", "defaultFuel", "tankVolume", "carVIN", "carPlate", "specsSeeded", "tiresSeeded"]
+
+    static var all: [Vehicle] {
+        guard let s = UserDefaults.standard.string(forKey: listKey),
+              let list = try? JSONDecoder().decode([Vehicle].self, from: Data(s.utf8)) else { return [] }
+        return list
+    }
+
+    static func save(_ list: [Vehicle]) {
+        guard let data = try? JSONEncoder().encode(list) else { return }
+        UserDefaults.standard.set(String(decoding: data, as: UTF8.self), forKey: listKey)
+    }
+
+    static var currentID: UUID? {
+        let list = all
+        if let raw = UserDefaults.standard.string(forKey: currentKey), let id = UUID(uuidString: raw),
+           list.contains(where: { $0.id == id }) {
+            return id
+        }
+        return list.first?.id
+    }
+
+    static func select(_ id: UUID) {
+        UserDefaults.standard.set(id.uuidString, forKey: currentKey)
+    }
+
+    static var current: Vehicle? {
+        let id = currentID
+        return all.first { $0.id == id }
+    }
+
+    static var name: String { current?.name ?? "Моя машина" }
+    static var details: String { current?.details ?? "" }
+
+    static func key(_ base: String, for car: UUID? = currentID) -> String {
+        car.map { "\(base).\($0.uuidString)" } ?? base
+    }
+
+    static var manualOdometerKey: String { key("manualOdometer") }
+    static var fuelKey: String { key("defaultFuel") }
+    static var tankKey: String { key("tankVolume") }
+    static var vinKey: String { key("carVIN") }
+    static var plateKey: String { key("carPlate") }
 
     static var defaultFuel: String { UserDefaults.standard.string(forKey: fuelKey) ?? "92" }
     static var tankVolume: Double {
@@ -227,4 +304,67 @@ enum Car {
     }
 
     static let fuels = ["92", "95", "98"]
+
+    /// Первый запуск после обновления: всё, что было, становится первой машиной
+    static func migrateIfNeeded(_ ctx: ModelContext) {
+        let d = UserDefaults.standard
+        if all.isEmpty {
+            let hasData = ((try? ctx.fetchCount(FetchDescriptor<FuelEntry>())) ?? 0) > 0
+                || ((try? ctx.fetchCount(FetchDescriptor<LogEntry>())) ?? 0) > 0
+                || ((try? ctx.fetchCount(FetchDescriptor<ServiceItem>())) ?? 0) > 0
+            let car = hasData
+                ? Vehicle(name: "Nissan Almera Classic", details: "2011, 1.6, АКПП")
+                : Vehicle(name: "Моя машина")
+            save([car])
+            select(car.id)
+            for base in perCarKeys {
+                if let v = d.object(forKey: base) { d.set(v, forKey: key(base, for: car.id)) }
+            }
+        }
+        guard let id = currentID ?? all.first?.id else { return }
+        func claim<T: PersistentModel & CarOwned>(_ type: T.Type, _ set: (T) -> Void) {
+            for x in (try? ctx.fetch(FetchDescriptor<T>())) ?? [] where x.carID == nil { set(x) }
+        }
+        claim(FuelEntry.self) { $0.carID = id }
+        claim(LogEntry.self) { $0.carID = id }
+        claim(ServiceItem.self) { $0.carID = id }
+        claim(CarDocument.self) { $0.carID = id }
+        claim(SpecEntry.self) { $0.carID = id }
+        claim(TireSet.self) { $0.carID = id }
+        try? ctx.save()
+    }
+
+    /// Новая машина: пункты обслуживания, шпаргалка и резина по умолчанию
+    @discardableResult
+    static func add(name: String, details: String, ctx: ModelContext) -> Vehicle {
+        let car = Vehicle(name: name, details: details)
+        save(all + [car])
+        select(car.id)
+        DefaultItems.seedIfNeeded(ctx)
+        CarDefaults.seedIfNeeded(ctx)
+        return car
+    }
+
+    /// Удаляет машину и все её записи
+    static func remove(_ id: UUID, ctx: ModelContext) {
+        func wipe<T: PersistentModel & CarOwned>(_ type: T.Type) {
+            for x in (try? ctx.fetch(FetchDescriptor<T>())) ?? [] where x.carID == id { ctx.delete(x) }
+        }
+        wipe(FuelEntry.self)
+        wipe(LogEntry.self)
+        wipe(ServiceItem.self)
+        wipe(CarDocument.self)
+        wipe(SpecEntry.self)
+        wipe(TireSet.self)
+        try? ctx.save()
+        let d = UserDefaults.standard
+        for base in perCarKeys { d.removeObject(forKey: key(base, for: id)) }
+        let rest = all.filter { $0.id != id }
+        save(rest)
+        if let first = rest.first { select(first.id) }
+    }
+
+    static func update(_ car: Vehicle) {
+        save(all.map { $0.id == car.id ? car : $0 })
+    }
 }
