@@ -87,7 +87,10 @@ struct RootView: View {
         .sheet(isPresented: $editOdometer) { OdometerSheet() }
         .fullScreenCover(item: $viewDoc) { DocViewer(doc: $0) }
         .onChange(of: phase) { _, p in
-            if p == .background { WidgetSync.update(ctx) }
+            if p == .background {
+                WidgetSync.update(ctx)
+                AutoBackup.run(ctx)
+            }
         }
         .onChange(of: themeRaw) { _, _ in WidgetSync.update(ctx) }
         .onChange(of: carRaw) { _, _ in

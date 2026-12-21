@@ -59,6 +59,14 @@ enum Backup {
         return keys
     }
 
+    /// Пустая база: после переустановки её нельзя копировать поверх хороших копий
+    static func isEmpty(_ ctx: ModelContext) -> Bool {
+        func none<T: PersistentModel>(_ type: T.Type) -> Bool {
+            ((try? ctx.fetchCount(FetchDescriptor<T>())) ?? 0) == 0
+        }
+        return none(FuelEntry.self) && none(LogEntry.self) && none(CarDocument.self)
+    }
+
     static func make(_ ctx: ModelContext) throws -> Data {
         let fuel = try ctx.fetch(FetchDescriptor<FuelEntry>())
         let log = try ctx.fetch(FetchDescriptor<LogEntry>())

@@ -26,6 +26,12 @@ struct SettingsView: View {
     @State private var exportDoc: BackupDocument?
     @State private var showExport = false
     @State private var showImport = false
+    /// Один выбор файлов на экран: папка для автокопии или файл для восстановления
+    @State private var pickingFolder = false
+    @AppStorage(AutoBackup.folderKey) private var autoFolder: Data?
+    @AppStorage(AutoBackup.folderNameKey) private var autoFolderName = ""
+    @AppStorage(AutoBackup.lastKey) private var autoLast: Double = 0
+    @AppStorage(AutoBackup.failedKey) private var autoFailed = false
     @State private var pendingRestore: Data?
     @State private var message: String?
     @State private var carName = Car.name
@@ -133,6 +139,24 @@ struct SettingsView: View {
                 .glassRows()
 
                 Section {
+                    Toggle(isOn: autoBackupOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Автокопия", systemImage: "arrow.triangle.2.circlepath")
+                            Text(autoSubtitle)
+                                .font(.caption)
+                                .foregroundStyle(autoFailed ? Palette.overdue : Palette.muted)
+                                .padding(.leading, 36)
+                        }
+                    }
+                    if autoFolder != nil {
+                        Button { pickFolder() } label: {
+                            HStack {
+                                Label("Папка", systemImage: "folder")
+                                Spacer()
+                                Text(autoFolderName).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
+                    }
                     NavigationLink {
                         ServiceBookView()
                     } label: {
@@ -154,13 +178,16 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    Button { showImport = true } label: {
+                    Button {
+                        pickingFolder = false
+                        showImport = true
+                    } label: {
                         Label("Восстановить из копии", systemImage: "square.and.arrow.down")
                     }
                 } header: {
                     Text("Данные")
                 } footer: {
-                    Text("Все данные хранятся только на телефоне. Сохрани копию в iCloud Drive, чтобы не потерять их при переустановке.")
+                    Text("Все данные хранятся только на телефоне. Автокопия сохраняет файл в выбранную папку, когда сворачиваешь приложение: один в день, последние 7. Выбери папку в iCloud Drive, чтобы не потерять данные при переустановке.")
                 }
                 .glassRows()
 
@@ -194,7 +221,12 @@ struct SettingsView: View {
                           defaultFilename: Backup.fileName) { result in
                 if case .success = result { lastBackup = Date().timeIntervalSince1970 }
             }
-            .fileImporter(isPresented: $showImport, allowedContentTypes: [.json]) { result in
+            .fileImporter(isPresented: $showImport, allowedContentTypes: pickingFolder ? [.folder] : [.json]) { result in
+                if pickingFolder {
+                    pickingFolder = false
+                    handleFolder(result)
+                    return
+                }
                 guard case .success(let url) = result else { return }
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
@@ -235,6 +267,38 @@ struct SettingsView: View {
     }
 
     /// Ручной пробег: если ввели больше известного
+    /// Включение сразу просит папку; если её не выбрать, переключатель останется выключенным
+    private var autoBackupOn: Binding<Bool> {
+        Binding(get: { autoFolder != nil },
+                set: { on in
+                    if on { pickFolder() } else { withAnimation { AutoBackup.turnOff() } }
+                })
+    }
+
+    private var autoSubtitle: String {
+        if autoFolder == nil { return "в iCloud Drive или другую папку" }
+        if autoFailed { return "не удалось, выбери папку заново" }
+        if autoLast == 0 { return "копии ещё нет" }
+        let date = Date(timeIntervalSince1970: autoLast)
+        let time = date.formatted(.dateTime.hour().minute().locale(ru))
+        return Calendar.current.isDateInToday(date) ? "сегодня в \(time)" : "\(date.dayMonth) в \(time)"
+    }
+
+    private func pickFolder() {
+        pickingFolder = true
+        showImport = true
+    }
+
+    private func handleFolder(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result else { return }
+        do {
+            try AutoBackup.setFolder(url)
+            AutoBackup.run(ctx)
+        } catch {
+            message = "Не удалось открыть эту папку. Попробуй другую."
+        }
+    }
+
     private func renameCar(name: String?, details: String?) {
         guard var car = Car.current else { return }
         if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { car.name = name }
