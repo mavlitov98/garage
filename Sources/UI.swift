@@ -64,6 +64,12 @@ struct ScreenHeader<Trailing: View>: View {
     }
 }
 
+extension ScreenHeader where Trailing == EmptyView {
+    init(title: String, subtitle: String = Car.name) {
+        self.init(title: title, subtitle: subtitle) { EmptyView() }
+    }
+}
+
 /// Круглая кнопка 44 с тонкой обводкой
 struct RoundIconButton: View {
     let symbol: String

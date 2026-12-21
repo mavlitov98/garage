@@ -13,7 +13,6 @@ struct FuelView: View {
     @Query(sort: \FuelEntry.odometer, order: .reverse) private var entriesAll: [FuelEntry]
     private var entries: [FuelEntry] { entriesAll.mine }
     @State private var editing: FuelEntry?
-    @State private var adding = false
 
     var body: some View {
         let stats = FuelStats(entries)
@@ -24,14 +23,12 @@ struct FuelView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    ScreenHeader(title: "Заправки") {
-                        PillButton(title: "Заправка") { adding = true }
-                    }
+                    ScreenHeader(title: "Заправки")
 
                     if entries.isEmpty {
                         EmptyCard(symbol: "ico-fuel",
                                   title: "Заправок пока нет",
-                                  text: "Нажми «Заправка» и введи литры и пробег. Расход появится после двух полных баков.")
+                                  text: "Нажми + внизу и введи литры и пробег. Расход появится после двух полных баков.")
                     } else {
                         summary(stats)
                         history(months, stats: stats)
@@ -44,7 +41,6 @@ struct FuelView: View {
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $editing) { e in FuelEditor(entry: e) }
-            .sheet(isPresented: $adding) { FuelEditor(entry: nil) }
         }
     }
 

@@ -38,7 +38,6 @@ struct LogView: View {
     @State private var filter: LogFilter = .all
     @State private var editing: LogEntry?
     @State private var previewURL: URL?
-    @State private var adding = false
 
     var body: some View {
         let year = Date.now.year
@@ -52,9 +51,7 @@ struct LogView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    ScreenHeader(title: "Журнал") {
-                        PillButton(title: "Запись") { adding = true }
-                    }
+                    ScreenHeader(title: "Журнал")
 
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -99,7 +96,7 @@ struct LogView: View {
                     if shown.isEmpty {
                         EmptyCard(symbol: "ico-book",
                                   title: entries.isEmpty ? "Журнал пуст" : "Здесь пусто",
-                                  text: "Нажми «Запись», чтобы добавить ремонт, замену или страховку. Можно прикрепить чек.")
+                                  text: "Нажми + внизу, чтобы добавить ремонт, замену или страховку. Можно прикрепить чек.")
                     } else {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(months) { m in
@@ -146,7 +143,6 @@ struct LogView: View {
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $editing) { e in LogEditor(entry: e) }
-            .sheet(isPresented: $adding) { LogEditor(entry: nil) }
             .quickLookPreview($previewURL)
         }
     }

@@ -74,7 +74,8 @@ struct RootView: View {
             }
         }
         .id(themeRaw + carRaw)
-        .tint(AppTheme.current.accent)
+        .tint(Palette.text)
+        .toggleStyle(SwitchToggleStyle(tint: AppTheme.current.accent))
         .environment(\.showAppSettings, { showSettings = true })
         .onChange(of: tab) { old, new in
             guard new == .add else { return }

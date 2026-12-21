@@ -141,26 +141,21 @@ struct SettingsView: View {
                 Section {
                     Toggle(isOn: autoBackupOn) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Label("Автокопия", systemImage: "arrow.triangle.2.circlepath")
+                            Text("Автокопия")
                             Text(autoSubtitle)
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(autoFailed ? Palette.overdue : Palette.muted)
-                                .padding(.leading, 36)
                         }
                     }
                     if autoFolder != nil {
                         Button { pickFolder() } label: {
-                            HStack {
-                                Label("Папка", systemImage: "folder")
-                                Spacer()
-                                Text(autoFolderName).foregroundStyle(.secondary).lineLimit(1)
-                            }
+                            row("Папка", value: autoFolderName)
                         }
                     }
                     NavigationLink {
                         ServiceBookView()
                     } label: {
-                        Label("Сервисная книжка PDF", systemImage: "doc.richtext")
+                        Text("Сервисная книжка PDF")
                     }
                     Button {
                         do {
@@ -170,19 +165,14 @@ struct SettingsView: View {
                             message = "Не получилось сделать копию"
                         }
                     } label: {
-                        HStack {
-                            Label("Резервная копия", systemImage: "square.and.arrow.up")
-                            Spacer()
-                            if lastBackup > 0 {
-                                Text(Date(timeIntervalSince1970: lastBackup).dayMonthShort).foregroundStyle(.secondary)
-                            }
-                        }
+                        row("Сохранить копию", value: lastBackup > 0
+                            ? Date(timeIntervalSince1970: lastBackup).dayMonthShort : "")
                     }
                     Button {
                         pickingFolder = false
                         showImport = true
                     } label: {
-                        Label("Восстановить из копии", systemImage: "square.and.arrow.down")
+                        row("Восстановить из копии", value: "")
                     }
                 } header: {
                     Text("Данные")
@@ -267,6 +257,18 @@ struct SettingsView: View {
     }
 
     /// Ручной пробег: если ввели больше известного
+    /// Строка-кнопка в цвет обычного текста, справа значение
+    private func row(_ title: String, value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(Palette.text)
+            Spacer(minLength: 8)
+            if !value.isEmpty {
+                Text(value).foregroundStyle(Palette.muted).lineLimit(1)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
     /// Включение сразу просит папку; если её не выбрать, переключатель останется выключенным
     private var autoBackupOn: Binding<Bool> {
         Binding(get: { autoFolder != nil },

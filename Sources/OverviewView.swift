@@ -97,15 +97,25 @@ struct OverviewView: View {
         VStack(alignment: .leading, spacing: 16) {
             Button { editOdometer = true } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(odo > 0 ? odo.grouped : "0")
-                        .font(.mono(48, .medium))
-                        .tracking(-2)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .contentTransition(.numericText(value: Double(odo)))
-                    Text("км")
-                        .font(.system(size: 17))
-                        .foregroundStyle(Palette.muted)
+                    if odo > 0 {
+                        Text(odo.grouped)
+                            .font(.mono(48, .medium))
+                            .tracking(-2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .contentTransition(.numericText(value: Double(odo)))
+                        Text("км")
+                            .font(.system(size: 17))
+                            .foregroundStyle(Palette.muted)
+                    } else {
+                        Text("Укажи пробег")
+                            .font(.system(size: 34, weight: .semibold))
+                            .tracking(-0.6)
+                            .foregroundStyle(Palette.soft)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Palette.muted)
+                    }
                 }
                 .foregroundStyle(Palette.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -118,8 +128,8 @@ struct OverviewView: View {
             VStack(spacing: 0) {
                 RowDivider()
                 HStack(alignment: .top, spacing: 0) {
-                    stat(consumption.map { "\($0.oneDecimal) л" } ?? "нет", "на 100 км", first: true)
-                    stat(perDay.map { "\(Int($0.rounded())) км" } ?? "нет", "в день")
+                    stat(consumption.map { "\($0.oneDecimal) л" }, "на 100 км", empty: "после 2 баков", first: true)
+                    stat(perDay.map { "\(Int($0.rounded())) км" }, "в день", empty: "мало данных")
                     Button { editOdometer = true } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Пробег").font(.system(size: 16, weight: .semibold))
@@ -138,9 +148,17 @@ struct OverviewView: View {
         }
     }
 
-    private func stat(_ value: String, _ caption: String, first: Bool = false) -> some View {
+    private func stat(_ value: String?, _ caption: String, empty: String, first: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(value).font(.mono(17)).lineLimit(1).minimumScaleFactor(0.7)
+            if let value {
+                Text(value).font(.mono(17)).lineLimit(1).minimumScaleFactor(0.7)
+            } else {
+                Text(empty)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
             Text(caption).font(.caption).foregroundStyle(Palette.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
