@@ -16,33 +16,33 @@ struct BackupFile: Codable {
     var tires: [TireDTO]?
 
     struct DocDTO: Codable {
-        var carID: UUID?
         var id: UUID, title: String, data: Data?, isPDF: Bool, order: Int, created: Date
+        var carID: UUID?
     }
     struct SpecDTO: Codable {
-        var carID: UUID?
         var id: UUID, group: String, title: String, value: String, order: Int
+        var carID: UUID?
     }
     struct TireDTO: Codable {
-        var carID: UUID?
         var id: UUID, title: String, summer: Bool, size: String, year: Int, treadMm: Double, newTreadMm: Double
         var kmBefore: Int, note: String, order: Int
+        var carID: UUID?
     }
 
     struct FuelDTO: Codable {
-        var carID: UUID?
         var id: UUID, date: Date, liters: Double, odometer: Int, cost: Double, fuel: String, full: Bool, note: String
+        var carID: UUID?
     }
     struct LogDTO: Codable {
-        var carID: UUID?
         var id: UUID, date: Date, odometer: Int, title: String, kind: String, cost: Double, note: String
         var itemKey: String, attachment: Data?, attachmentIsPDF: Bool
+        var carID: UUID?
     }
     struct ItemDTO: Codable {
-        var carID: UUID?
         var key: String, title: String, symbol: String, mode: String, intervalKm: Int, intervalMonths: Int
         var remindKm: Int, lastKm: Int, lastDate: Date?, expiry: Date?, enabled: Bool, spec: String
         var order: Int, color: Int
+        var carID: UUID?
     }
 }
 
