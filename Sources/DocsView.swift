@@ -18,10 +18,9 @@ struct DocsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Работают без интернета")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
+                    .foregroundStyle(Palette.muted)
 
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     ForEach(docs) { doc in
                         Button { open(doc) } label: { DocTile(doc: doc) }
                             .buttonStyle(.plain)
@@ -41,16 +40,16 @@ struct DocsView: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, minHeight: 168)
                         .overlay {
-                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .strokeBorder(.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                            RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous)
+                                .strokeBorder(.white.opacity(0.16), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 30)
+            .padding(.top, 8)
+            .screenPadding()
         }
         .scrollIndicators(.hidden)
         .background(AppBackground())
@@ -91,15 +90,15 @@ struct DocTile: View {
             .clipped()
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(doc.title).font(.subheadline.weight(.bold)).lineLimit(2)
+                Text(doc.title).font(.system(size: 15, weight: .semibold)).lineLimit(2)
                 Text(doc.isPDF ? "PDF" : doc.data == nil ? "нет файла" : "фото")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Palette.muted)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .card(22)
+        .card()
         .contentShape(Rectangle())
     }
 }
@@ -181,7 +180,8 @@ struct DocEditor: View {
                                     .font(.footnote.weight(.semibold))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
-                                    .background(Capsule().fill(title == p ? accent.opacity(0.3) : .white.opacity(0.08)))
+                                    .foregroundStyle(title == p ? Palette.background : Palette.soft)
+                                    .background(Capsule().fill(title == p ? Palette.text : Color.white.opacity(0.08)))
                                     .buttonStyle(.plain)
                             }
                         }

@@ -55,37 +55,38 @@ struct TiresView: View {
         let swaps = TireMath.swaps(log: log).reversed()
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 ForEach(sets) { set in
                     let u = TireMath.usage(summer: set.summer, log: log, odometer: odo)
                     Button { editing = set } label: {
                         TireSetCard(set: set, onCar: set.summer == mounted, km: u.km + set.kmBefore, seasons: u.seasons)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle())
                 }
 
                 if !swaps.isEmpty {
-                    CardSection(title: "История") {
-                        ForEach(Array(swaps.enumerated()), id: \.element.id) { i, s in
-                            if i > 0 { RowDivider(inset: 16) }
-                            HStack {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SectionTitle("История").padding(.top, 16).padding(.bottom, 4)
+                        ForEach(Array(swaps)) { s in
+                            HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Переобулся на \(s.summer ? "летние" : "зимние")").font(.body.weight(.semibold))
-                                    Text(s.date.dayMonthYear).font(.caption).foregroundStyle(.secondary)
+                                    Text("Переобулся на \(s.summer ? "летние" : "зимние")")
+                                        .font(.system(size: 15, weight: .medium))
+                                    Text(s.date.dayMonthYear).font(.footnote).foregroundStyle(Palette.muted)
                                 }
-                                Spacer()
+                                Spacer(minLength: 8)
                                 if s.odometer > 0 {
-                                    Text(s.odometer.km).font(.footnote).foregroundStyle(.secondary)
+                                    Text(s.odometer.km).font(.mono(14)).foregroundStyle(Palette.soft)
                                 }
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 11)
+                            .frame(minHeight: 58)
+                            RowDivider()
                         }
                     }
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 30)
+            .padding(.top, 8)
+            .screenPadding()
         }
         .scrollIndicators(.hidden)
         .background(AppBackground())
@@ -108,41 +109,35 @@ struct TireSetCard: View {
     let seasons: Int
 
     var body: some View {
-        let color = set.summer ? Color(hex: 0xFF9F45) : Color(hex: 0x6FD3FF)
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                IconTile(symbol: "ico-tires", color: color)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(set.title).font(.headline)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Glyph(name: "ico-tires", size: 22).foregroundStyle(Palette.text)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(set.title).font(.system(size: 17, weight: .semibold))
+                    Text(subtitle).font(.footnote).foregroundStyle(Palette.muted).lineLimit(1)
                 }
-                Spacer(minLength: 4)
+                Spacer(minLength: 8)
                 Text(onCar ? "на машине" : "в гараже")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(color)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(onCar ? Palette.background : Palette.soft)
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(color.opacity(0.18)))
+                    .frame(height: 24)
+                    .background(Capsule().fill(onCar ? Palette.text : Color.white.opacity(0.08)))
             }
-            HStack(alignment: .top) {
-                stat("Проехали", km > 0 ? km.km : "—").frame(maxWidth: .infinity, alignment: .leading).layoutPriority(1)
-                stat("Сезонов", seasons > 0 ? "\(seasons)" : "—").frame(maxWidth: .infinity, alignment: .leading)
-                stat("Протектор", set.treadMm > 0 ? "\(set.treadMm.dec(1)) мм" : "—").frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .top, spacing: 0) {
+                stat("Проехали", km > 0 ? km.km : "нет")
+                stat("Сезонов", seasons > 0 ? "\(seasons)" : "нет")
+                stat("Протектор", set.treadMm > 0 ? "\(set.treadMm.dec(1)) мм" : "нет")
             }
             if let w = set.wear {
-                VStack(alignment: .leading, spacing: 5) {
-                    ProgressLine(value: w, color: w >= 0.85 ? Color(hex: 0xFF6B6B) : color)
-                    Text("износ \(Int((w * 100).rounded()))%").font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    ProgressLine(value: w, color: w >= 0.85 ? Palette.overdue : Palette.text)
+                    Text("износ \(Int((w * 100).rounded()))%").font(.caption).foregroundStyle(Palette.muted)
                 }
             }
         }
         .padding(16)
-        .card(24)
-        .overlay {
-            if onCar {
-                RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(color.opacity(0.45), lineWidth: 1)
-            }
-        }
+        .card()
         .contentShape(Rectangle())
     }
 
@@ -154,10 +149,11 @@ struct TireSetCard: View {
     }
 
     private func stat(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.7)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value).font(.mono(17)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(title).font(.caption).foregroundStyle(Palette.muted)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

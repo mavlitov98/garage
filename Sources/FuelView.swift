@@ -1,180 +1,219 @@
 import SwiftUI
 import SwiftData
 
+private struct FuelMonth: Identifiable {
+    let month: Date
+    let items: [FuelEntry]
+    var id: Date { month }
+    var cost: Double { items.reduce(0) { $0 + $1.cost } }
+}
+
 struct FuelView: View {
     @Environment(\.modelContext) private var ctx
     @Query(sort: \FuelEntry.odometer, order: .reverse) private var entries: [FuelEntry]
     @State private var editing: FuelEntry?
+    @State private var adding = false
 
     var body: some View {
         let stats = FuelStats(entries)
-        let month = Date.now.startOfMonth
-        let thisMonth = entries.filter { $0.date >= month }
-        let monthCost = thisMonth.reduce(0) { $0 + $1.cost }
-        let monthKm = kmThisMonth(month)
+        let months = Dictionary(grouping: entries) { $0.date.startOfMonth }
+            .map { FuelMonth(month: $0.key, items: $0.value) }
+            .sorted { $0.month > $1.month }
 
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    ScreenHeader(subtitle: Date.now.monthTitle, title: "Заправки")
+                VStack(alignment: .leading, spacing: 24) {
+                    ScreenHeader(title: "Заправки") {
+                        PillButton(title: "Заправка") { adding = true }
+                    }
 
                     if entries.isEmpty {
-                        EmptyCard(symbol: "fuelpump",
+                        EmptyCard(symbol: "ico-fuel",
                                   title: "Заправок пока нет",
-                                  text: "Нажми + внизу и введи литры и пробег. Расход появится после двух полных баков.")
+                                  text: "Нажми «Заправка» и введи литры и пробег. Расход появится после двух полных баков.")
                     } else {
-                        summary(stats, monthCost: monthCost, monthKm: monthKm)
-
-                        CardSection(title: "История") {
-                            ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
-                                if i > 0 { RowDivider() }
-                                FuelRow(entry: e, per100: stats.per100(for: e))
-                                    .contentShape(Rectangle())
-                                    .onTapGesture { editing = e }
-                                    .contextMenu {
-                                        Button { editing = e } label: { Label("Изменить", systemImage: "pencil") }
-                                        Button(role: .destructive) {
-                                            withAnimation {
-                                                ctx.delete(e)
-                                                try? ctx.save()
-                                                Reminders.refresh(ctx)
-                                            }
-                                        } label: { Label("Удалить", systemImage: "trash") }
-                                    }
-                            }
-                        }
+                        summary(stats)
+                        history(months, stats: stats)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 30)
+                .screenPadding()
                 .animation(.snappy, value: entries.count)
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $editing) { e in FuelEditor(entry: e) }
+            .sheet(isPresented: $adding) { FuelEditor(entry: nil) }
         }
     }
 
-    @ViewBuilder
-    private func summary(_ stats: FuelStats, monthCost: Double, monthKm: Int) -> some View {
+    // MARK: Сводка
+
+    private func summary(_ stats: FuelStats) -> some View {
         let avg = stats.average()
-        let prev = stats.average(dropLast: 1)
-        let bars = Array(stats.segments.suffix(8))
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Средний расход").font(.subheadline).foregroundStyle(.secondary)
+        let month = Date.now.startOfMonth
+        let thisMonth = entries.filter { $0.date >= month }
+        let bars = Array(stats.segments.suffix(12))
+
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Средний расход").font(.caption).foregroundStyle(Palette.muted)
                     if let avg {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(avg.oneDecimal)
-                                .font(.system(size: 40, weight: .heavy))
-                                .foregroundStyle(accent)
-                                .contentTransition(.numericText())
-                            Text("л/100 км").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                                .font(.mono(32, .medium))
+                                .tracking(-0.6)
+                                .contentTransition(.numericText(value: avg))
+                            Text("л/100 км").font(.footnote).foregroundStyle(Palette.muted)
                         }
                     } else {
                         Text("нужны 2 полных бака")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 4)
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(Palette.soft)
+                            .padding(.top, 6)
                     }
                 }
-                Spacer()
-                if let avg, let prev, stats.segments.count > 1, abs(avg - prev) >= 0.05 {
-                    let better = avg < prev
-                    Text("\(better ? "−" : "+")\(abs(avg - prev).oneDecimal) к прошлому")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(better ? Color(hex: 0x7EE2A0) : Color(hex: 0xFF9F45))
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Capsule().fill((better ? Color.green : Color.orange).opacity(0.15)))
-                        .padding(.top, 4)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(Date.now.monthName).font(.caption).foregroundStyle(Palette.muted)
+                    Text(thisMonth.reduce(0) { $0 + $1.cost }.rubWhole).font(.mono(17))
+                    Text("\(thisMonth.reduce(0) { $0 + $1.liters }.dec(0)) л")
+                        .font(.caption)
+                        .foregroundStyle(Palette.muted)
                 }
             }
 
             if bars.count >= 2 {
-                let lo = (bars.map(\.per100).min() ?? 0) - 1
+                let lo = (bars.map(\.per100).min() ?? 0) - 0.5
                 let hi = bars.map(\.per100).max() ?? 1
-                HStack(alignment: .bottom, spacing: 8) {
-                    ForEach(Array(bars.enumerated()), id: \.element.id) { i, s in
-                        VStack(spacing: 4) {
-                            Text(s.per100.oneDecimal)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(i == bars.count - 1 ? accent : accent.opacity(0.35))
-                                .frame(height: max(8, CGFloat((s.per100 - lo) / max(hi - lo, 0.1)) * 60))
+                VStack(spacing: 8) {
+                    HStack(alignment: .bottom, spacing: 6) {
+                        ForEach(Array(bars.enumerated()), id: \.element.id) { i, s in
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(i == bars.count - 1 ? Palette.text : Color.white.opacity(0.16))
+                                .frame(height: max(10, CGFloat((s.per100 - lo) / max(hi - lo, 0.1)) * 72))
+                                .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
                     }
+                    .frame(height: 72, alignment: .bottom)
+                    HStack {
+                        Text("\(bars.count) \(ruRefuels(bars.count)) назад")
+                        Spacer()
+                        Text("последняя \(bars.last?.per100.oneDecimal ?? "")")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(Palette.muted)
                 }
-                .frame(height: 82, alignment: .bottom)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Расход по последним заправкам")
-            }
-
-            Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5)
-            HStack {
-                stat("За месяц", monthCost > 0 ? monthCost.rubWhole : "—")
-                stat("Проехал", monthKm > 0 ? monthKm.km : "—")
-                stat("1 км стоит", stats.costPerKm.map { $0.dec(1) + " ₽" } ?? "—")
+                .accessibilityLabel("Расход по последним заправкам, последняя \(bars.last?.per100.oneDecimal ?? "") литра на 100 км")
             }
         }
         .padding(18)
-        .card(26)
+        .card(20)
     }
 
-    /// Сколько проехал в этом месяце: последний пробег месяца минус последний до него
-    private func kmThisMonth(_ month: Date) -> Int {
-        let inMonth = entries.filter { $0.date >= month }.map(\.odometer)
-        guard let last = inMonth.max() else { return 0 }
-        let start = entries.filter { $0.date < month }.map(\.odometer).max() ?? inMonth.min() ?? last
-        return max(0, last - start)
-    }
+    // MARK: История
 
-    private func stat(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+    private func history(_ months: [FuelMonth], stats: FuelStats) -> some View {
+        let avg = stats.average()
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(months) { m in
+                HStack {
+                    Text(m.month.year == Date.now.year ? m.month.monthName : m.month.monthTitle)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.soft)
+                    Spacer()
+                    if m.cost > 0 {
+                        Text(m.cost.rubWhole).font(.footnote).foregroundStyle(Palette.muted)
+                    }
+                }
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+
+                ForEach(m.items) { e in
+                    RowDivider()
+                    FuelRow(entry: e, per100: stats.per100(for: e), average: avg)
+                        .contentShape(Rectangle())
+                        .onTapGesture { editing = e }
+                        .contextMenu {
+                            Button { editing = e } label: { Label("Изменить", systemImage: "pencil") }
+                            Button(role: .destructive) {
+                                withAnimation {
+                                    ctx.delete(e)
+                                    try? ctx.save()
+                                    Reminders.refresh(ctx)
+                                }
+                            } label: { Label("Удалить", systemImage: "trash") }
+                        }
+                }
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
+func ruRefuels(_ n: Int) -> String {
+    let n10 = n % 10, n100 = n % 100
+    if n10 == 1 && n100 != 11 { return "заправка" }
+    if (2...4).contains(n10) && !(12...14).contains(n100) { return "заправки" }
+    return "заправок"
+}
+
+/// Строка заправки: число и день недели, литры и бак, сумма и расход
 struct FuelRow: View {
     let entry: FuelEntry
     let per100: Double?
+    var average: Double? = nil
 
     var body: some View {
         HStack(spacing: 12) {
-            IconTile(symbol: "fuelpump.fill", color: accent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(entry.liters.dec(2)) л").font(.body.weight(.semibold))
-                Text(details).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            DayStamp(date: entry.date)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(entry.liters.dec(1)) л АИ-\(entry.fuel)")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                Text(entry.full ? "полный бак, \(entry.odometer.km)" : "не до полного, \(entry.odometer.km)")
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
             }
-            Spacer(minLength: 6)
-            VStack(alignment: .trailing, spacing: 2) {
-                if let per100 {
-                    Text("\(per100.oneDecimal) л").font(.body.weight(.bold)).foregroundStyle(accent)
-                } else {
-                    Text(entry.full ? "первый полный" : "учтётся дальше")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                Text(entry.date.dayMonthShort).font(.caption).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(entry.cost > 0 ? entry.cost.rubWhole : "без суммы")
+                    .font(entry.cost > 0 ? Font.mono(15) : Font.footnote)
+                    .foregroundStyle(entry.cost > 0 ? Palette.text : Palette.muted)
+                Text(per100.map { "\($0.oneDecimal) л/100" } ?? "без расчёта")
+                    .font(.caption)
+                    .foregroundStyle(tone)
             }
             .fixedSize()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .frame(minHeight: 60)
+        .accessibilityElement(children: .combine)
     }
 
-    private var details: String {
-        var parts: [String] = []
-        if !entry.full { parts.append("не полный бак") } else { parts.append("АИ-\(entry.fuel)") }
-        if entry.cost > 0 { parts.append(entry.cost.rubWhole) }
-        parts.append(entry.odometer.km)
-        return parts.joined(separator: ", ")
+    private var tone: Color {
+        guard let per100, let average else { return Palette.muted }
+        if per100 < average - 0.1 { return Palette.good }
+        if per100 > average + 0.3 { return Palette.soon }
+        return Palette.muted
+    }
+}
+
+/// Колонка даты: число крупно, день недели мелко
+struct DayStamp: View {
+    let date: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(date.formatted(.dateTime.day(.twoDigits).locale(ru)))
+                .font(.mono(17))
+                .foregroundStyle(Palette.text)
+            Text(date.formatted(.dateTime.weekday(.abbreviated).locale(ru)))
+                .font(.caption2)
+                .foregroundStyle(Palette.muted)
+        }
+        .frame(width: 40, alignment: .leading)
     }
 }

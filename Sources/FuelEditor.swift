@@ -41,31 +41,31 @@ struct FuelEditor: View {
 
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
                         bigField("Литров", text: $liters, field: .liters, keyboard: .decimalPad)
                         bigField("Пробег, км", text: $odometer, field: .odometer, keyboard: .numberPad)
                     }
                     Group {
                         if let o = odoValue, let prev = prevOdo, entry == nil, o > 0, o <= prev {
                             Text("Пробег меньше прошлого: \(prev.km). Проверь цифры.")
-                                .foregroundStyle(Color(hex: 0xFF9F45))
+                                .foregroundStyle(Palette.soon)
                         } else if let l = litersValue, l > Car.tankVolume * 1.05 {
                             Text("Больше, чем объём бака (\(Car.tankVolume.dec(0)) л). Проверь цифры.")
-                                .foregroundStyle(Color(hex: 0xFF9F45))
+                                .foregroundStyle(Palette.soon)
                         } else if current > 0 {
-                            Text("Прошлый раз было \(current.km)").foregroundStyle(.secondary)
+                            Text("Прошлый раз было \(current.km)").foregroundStyle(Palette.muted)
                         }
                     }
                     .font(.caption)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, 4)
 
                     result(stats)
 
-                    VStack(spacing: 0) {
+                    SettingsCard {
                         Toggle("Полный бак", isOn: $full.animation(.snappy))
-                            .padding(.horizontal, 16).padding(.vertical, 10)
-                        RowDivider(inset: 16)
+                            .frame(minHeight: 50)
+                        RowDivider()
                         HStack {
                             Text("Топливо")
                             Spacer()
@@ -75,8 +75,8 @@ struct FuelEditor: View {
                             .pickerStyle(.segmented)
                             .frame(width: 190)
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 10)
-                        RowDivider(inset: 16)
+                        .frame(minHeight: 50)
+                        RowDivider()
                         HStack {
                             Text("Сумма")
                             Spacer()
@@ -84,29 +84,30 @@ struct FuelEditor: View {
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
                                 .focused($focus, equals: .cost)
+                                .font(.mono(15))
                                 .frame(maxWidth: 140)
-                            Text("₽").foregroundStyle(.secondary)
+                            Text("₽").foregroundStyle(Palette.muted)
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 14)
+                        .frame(minHeight: 50)
                         if let c = parseAmount(cost), let l = litersValue {
-                            RowDivider(inset: 16)
+                            RowDivider()
                             HStack {
-                                Text("Цена за литр").foregroundStyle(.secondary)
+                                Text("Цена за литр").foregroundStyle(Palette.muted)
                                 Spacer()
-                                Text((c / l).rub).foregroundStyle(.secondary)
+                                Text((c / l).rub).font(.mono(15)).foregroundStyle(Palette.muted)
                             }
-                            .padding(.horizontal, 16).padding(.vertical, 14)
+                            .frame(minHeight: 50)
                         }
-                        RowDivider(inset: 16)
+                        RowDivider()
                         DatePicker("Дата", selection: $date, in: ...Date.now, displayedComponents: .date)
-                            .padding(.horizontal, 16).padding(.vertical, 8)
+                            .frame(minHeight: 50)
                     }
-                    .card(22)
+                    .font(.system(size: 15))
 
                     Text("Заливай до щелчка пистолета и включай «Полный бак»: так расход получается точным.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
+                        .foregroundStyle(Palette.muted)
+                        .padding(.horizontal, 4)
 
                     if entry != nil {
                         Button(role: .destructive) { confirmDelete = true } label: {
@@ -115,12 +116,12 @@ struct FuelEditor: View {
                                 .frame(height: 50)
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(Color(hex: 0xFF6B6B))
-                        .card(18)
-                        .padding(.top, 6)
+                        .foregroundStyle(Palette.overdue)
+                        .card()
+                        .padding(.top, 4)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Metrics.side)
                 .padding(.bottom, 30)
             }
             .scrollIndicators(.hidden)
@@ -163,18 +164,18 @@ struct FuelEditor: View {
             if !full {
                 Text("Бак не полный: расход посчитаю при следующей заправке до полного, литры этой заправки войдут в расчёт.")
                     .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(Palette.soft)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if let p = preview {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Расход с прошлого полного бака").font(.footnote).foregroundStyle(.secondary)
+                        Text("Расход с прошлого полного бака").font(.caption).foregroundStyle(Palette.muted)
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(p.per100.oneDecimal)
-                                .font(.system(size: 32, weight: .heavy))
-                                .foregroundStyle(accent)
+                                .font(.mono(32, .medium))
+                                .tracking(-0.6)
                                 .contentTransition(.numericText())
-                            Text("л/100 км").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                            Text("л/100 км").font(.footnote).foregroundStyle(Palette.muted)
                         }
                     }
                     Spacer()
@@ -182,39 +183,35 @@ struct FuelEditor: View {
                         Text(p.km.km)
                         Text("\(p.liters.dec(1)) л")
                     }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.mono(13))
+                    .foregroundStyle(Palette.muted)
                 }
             } else {
                 Text(stats.entries.contains(where: \.full)
                      ? "Введи литры и пробег, и я посчитаю расход."
                      : "Это первая полная заправка: расход появится со следующей.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .fill(full && preview != nil ? accent.opacity(0.1) : Color.white.opacity(0.06)))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .strokeBorder(full && preview != nil ? accent.opacity(0.25) : Color.white.opacity(0.08), lineWidth: 1))
+        .padding(16)
+        .card()
         .animation(.snappy, value: full)
     }
 
     private func bigField(_ title: String, text: Binding<String>, field: Field, keyboard: UIKeyboardType) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.footnote).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(Palette.muted)
             TextField("0", text: text)
-                .font(.system(size: 28, weight: .heavy))
+                .font(.mono(28, .medium))
                 .keyboardType(keyboard)
                 .focused($focus, equals: field)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(20)
+        .card()
         .onTapGesture { focus = field }
     }
 

@@ -6,8 +6,10 @@ struct OverviewView: View {
     @Query private var fuel: [FuelEntry]
     @Query private var log: [LogEntry]
     @Query private var docs: [CarDocument]
+    @AppStorage(Car.manualOdometerKey) private var manualOdometer = 0
     @Binding var path: NavigationPath
     @State private var showAll = false
+    @State private var editOdometer = false
 
     var body: some View {
         let odo = currentOdometer(fuel: fuel, log: log)
@@ -19,57 +21,17 @@ struct OverviewView: View {
 
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    ScreenHeader(subtitle: Car.name, title: "Обзор")
-                    CarCard(odometer: odo, consumption: stats.average(), perDay: perDay)
-
-                    CardSection(title: "Скоро", trailing: "по пробегу или дате") {
-                        let shown = showAll ? active : Array(active.prefix(4))
-                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, pair in
-                            if index > 0 { RowDivider() }
-                            NavigationLink(value: pair.item.key) {
-                                ItemRow(item: pair.item, status: pair.status, perDay: perDay)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        if active.count > 4 {
-                            RowDivider(inset: 16)
-                            Button {
-                                withAnimation(.snappy) { showAll.toggle() }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(showAll ? "Свернуть" : "Все пункты, ещё \(active.count - 4)")
-                                    Image(systemName: "chevron.down")
-                                        .font(.footnote.weight(.semibold))
-                                        .rotationEffect(.degrees(showAll ? 180 : 0))
-                                }
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(accent)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Машина").font(.title3.weight(.semibold)).padding(.horizontal, 4)
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                            ForEach(CarSection.allCases) { sec in
-                                NavigationLink(value: sec) {
-                                    SectionTile(section: sec, subtitle: subtitle(sec))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
+                VStack(alignment: .leading, spacing: Metrics.block) {
+                    header
+                    odometer(odo, consumption: stats.average(), perDay: perDay)
+                    soon(active)
+                    sections
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 30)
+                .screenPadding()
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { key in
                 if let item = items.first(where: { $0.key == key }) {
                     ItemDetailView(item: item)
@@ -81,6 +43,149 @@ struct OverviewView: View {
                 case .specs: SpecsView()
                 case .tires: TiresView()
                 case .costs: CostsView()
+                }
+            }
+            .sheet(isPresented: $editOdometer) { OdometerSheet() }
+        }
+    }
+
+    // MARK: Шапка
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Car.name)
+                    .font(.system(size: 24, weight: .semibold))
+                    .tracking(-0.4)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(Car.details)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            SettingsGear()
+        }
+        .padding(.top, 8)
+    }
+
+    // MARK: Пробег
+
+    private func odometer(_ odo: Int, consumption: Double?, perDay: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Button { editOdometer = true } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(odo > 0 ? odo.grouped : "0")
+                        .font(.mono(48, .medium))
+                        .tracking(-2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .contentTransition(.numericText(value: Double(odo)))
+                    Text("км")
+                        .font(.system(size: 17))
+                        .foregroundStyle(Palette.muted)
+                }
+                .foregroundStyle(Palette.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("Пробег \(odo.km), изменить")
+            .animation(.snappy, value: odo)
+
+            VStack(spacing: 0) {
+                RowDivider()
+                HStack(alignment: .top, spacing: 0) {
+                    stat(consumption.map { "\($0.oneDecimal) л" } ?? "нет", "на 100 км", first: true)
+                    stat(perDay.map { "\(Int($0.rounded())) км" } ?? "нет", "в день")
+                    Button { editOdometer = true } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Пробег").font(.system(size: 16, weight: .semibold))
+                            Text("обновить").font(.caption).foregroundStyle(Palette.muted)
+                        }
+                        .foregroundStyle(Palette.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 14)
+                        .padding(.top, 12)
+                        .overlay(alignment: .leading) { columnLine }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle())
+                }
+            }
+        }
+    }
+
+    private func stat(_ value: String, _ caption: String, first: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value).font(.mono(17)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(caption).font(.caption).foregroundStyle(Palette.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, first ? 0 : 14)
+        .padding(.top, 12)
+        .overlay(alignment: .leading) { if !first { columnLine } }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Вертикальная линия между колонками
+    private var columnLine: some View {
+        Rectangle().fill(Palette.line).frame(width: 1)
+    }
+
+    // MARK: Скоро
+
+    @ViewBuilder
+    private func soon(_ active: [ItemWithStatus]) -> some View {
+        let shown = showAll ? active : Array(active.prefix(4))
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("Скоро").padding(.bottom, 6)
+            if active.isEmpty {
+                Text("Пунктов нет. Включи нужные в настройках.")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.muted)
+                    .padding(.vertical, 12)
+            }
+            ForEach(shown) { pair in
+                NavigationLink(value: pair.item.key) {
+                    ItemRow(item: pair.item, status: pair.status)
+                }
+                .buttonStyle(PressStyle())
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            if active.count > 4 {
+                RowDivider()
+                Button {
+                    withAnimation(.snappy) { showAll.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(showAll ? "Свернуть" : "Все пункты, ещё \(active.count - 4)")
+                        Image(systemName: "chevron.down")
+                            .font(.footnote.weight(.semibold))
+                            .rotationEffect(.degrees(showAll ? 180 : 0))
+                    }
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Palette.soft)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: Машина
+
+    private var sections: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle("Машина")
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(CarSection.allCases) { sec in
+                    NavigationLink(value: sec) {
+                        SectionTile(section: sec, subtitle: subtitle(sec))
+                    }
+                    .buttonStyle(PressStyle())
                 }
             }
         }
@@ -122,16 +227,7 @@ enum CarSection: String, CaseIterable, Identifiable, Hashable {
         case .docs: "ico-docs"
         case .specs: "ico-service"
         case .tires: "ico-tires"
-        case .costs: "ico-fuel"
-        }
-    }
-
-    var color: UInt32 {
-        switch self {
-        case .docs: 0x6FD3FF
-        case .specs: 0x4CD964
-        case .tires: 0xFF9F45
-        case .costs: 0xBF8CFF
+        case .costs: "ico-wallet"
         }
     }
 }
@@ -141,16 +237,22 @@ struct SectionTile: View {
     let subtitle: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            IconTile(symbol: section.symbol, color: Color(hex: section.color), size: 38)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(section.title).font(.body.weight(.bold))
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        VStack(alignment: .leading, spacing: 18) {
+            Glyph(name: section.symbol, size: 22)
+                .foregroundStyle(Palette.text)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(section.title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .card(22)
+        .padding(16)
+        .card()
         .contentShape(Rectangle())
     }
 }
@@ -168,114 +270,102 @@ struct ItemWithStatus: Identifiable {
     var id: String { item.key }
 }
 
-struct CarCard: View {
-    let odometer: Int
-    let consumption: Double?
-    var perDay: Double? = nil
+/// Цифра справа в строке пункта: сколько осталось и в чём
+struct ItemFigure {
+    let value: String
+    let unit: String
+    let tone: Color
 
-    var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .bottom) {
-                Ellipse()
-                    .fill(.black.opacity(0.75))
-                    .frame(height: 16)
-                    .padding(.horizontal, 50)
-                    .blur(radius: 8)
-                    .offset(y: 2)
-                Image("Car")
-                    .resizable()
-                    .scaledToFit()
-                    .padding(.horizontal, 36)
-                    .accessibilityLabel("\(Car.name), чёрная")
-            }
-            .padding(.top, 24)
-            .padding(.bottom, 10)
+    init(item: ServiceItem, status: ItemStatus) {
+        tone = status.isOverdue ? Palette.overdue : status.isSoon ? Palette.soon : Palette.text
+        guard status.fraction != nil else {
+            value = ""
+            unit = status.text
+            return
+        }
+        if status.byKm, let left = status.kmLeft {
+            value = left < 0 ? "−\(abs(left).grouped)" : left.grouped
+            unit = left < 0 ? "км, просрочено" : "км"
+            return
+        }
+        guard let due = status.dueDate else {
+            value = ""
+            unit = status.text
+            return
+        }
+        let days = due.daysFromToday
+        if item.mode == .season {
+            value = days <= 0 ? "пора" : due.monthName.lowercased()
+            unit = "по сезону"
+        } else if days < 0 {
+            value = "−\(abs(days))"
+            unit = "\(ruDays(abs(days))), просрочено"
+        } else if days <= 60 {
+            value = "\(days)"
+            unit = ruDays(days)
+        } else {
+            value = "\(days / 30)"
+            unit = "мес."
+        }
+    }
+}
 
-            HStack(alignment: .lastTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Пробег").font(.footnote).foregroundStyle(.secondary)
-                    Text(odometer > 0 ? odometer.km : "—")
-                        .font(.system(size: 30, weight: .heavy))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("Расход").font(.footnote).foregroundStyle(.secondary)
-                    if let c = consumption {
-                        HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(c.oneDecimal + " л").font(.title3.weight(.bold)).foregroundStyle(accent)
-                            Text("/100 км").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                        }
-                    } else {
-                        Text("нужны 2 полных бака").font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .padding(.horizontal, 18)
-            HStack(spacing: 0) {
-                Text(Car.details).foregroundStyle(.secondary)
-                if let perDay {
-                    Text(", ≈ \(Int(perDay.rounded())) км в день").foregroundStyle(accent)
-                }
-            }
-                .font(.caption)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 18)
-                .padding(.top, 4)
-                .padding(.bottom, 18)
+extension ServiceItem {
+    /// Как часто: «каждые 10 000 км», «до 2 января», «на летнюю»
+    func cadence(_ status: ItemStatus) -> String {
+        switch mode {
+        case .interval:
+            if intervalKm > 0 { return "каждые \(intervalKm.km)" }
+            if intervalMonths > 0 { return "раз в \(intervalMonths) мес." }
+            return "интервал не задан"
+        case .expiry:
+            return expiry.map { "до \($0.dayMonth)" } ?? "срок не указан"
+        case .season:
+            return status.detail.components(separatedBy: ",").first ?? status.detail
         }
-        .background {
-            RadialGradient(colors: [Color(hex: 0x2A2D36), Color(hex: 0x16171C)],
-                           center: UnitPoint(x: 0.5, y: 0.3), startRadius: 10, endRadius: 260)
-        }
-        .card(28)
+    }
+
+    /// Для резины: «Смена резины на летнюю»
+    func displayTitle(_ status: ItemStatus) -> String {
+        guard mode == .season else { return title }
+        return title + (status.detail.contains("летнюю") ? " на летнюю" : " на зимнюю")
     }
 }
 
 struct ItemRow: View {
     let item: ServiceItem
     let status: ItemStatus
-    var perDay: Double? = nil
-
-    /// По пробегу и известен средний пробег: показываем примерную дату
-    private var forecast: Date? {
-        guard status.byKm, let left = status.kmLeft, left > 0, let perDay else { return nil }
-        return Mileage.date(afterKm: left, perDay: perDay)
-    }
 
     var body: some View {
-        let warn = status.isSoon
-        HStack(spacing: 12) {
-            IconTile(symbol: item.symbol, color: item.tint)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Text(title).font(.body.weight(.semibold)).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(forecast.map(Mileage.text) ?? status.text)
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(status.isOverdue ? Color(hex: 0xFF6B6B) : warn ? Color(hex: 0xFF9F45) : .secondary)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-                ProgressLine(value: status.fraction ?? 0,
-                             color: status.isOverdue ? Color(hex: 0xFF6B6B) : warn ? Color(hex: 0xFF9F45) : item.tint)
-                Text(forecast != nil ? status.text : status.detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        let f = ItemFigure(item: item, status: status)
+        HStack(spacing: 14) {
+            IconTile(symbol: item.symbol, tone: f.tone)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                Text(item.cadence(status))
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
                     .lineLimit(1)
             }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                if !f.value.isEmpty {
+                    Text(f.value)
+                        .font(.mono(15))
+                        .foregroundStyle(f.tone)
+                        .contentTransition(.numericText())
+                }
+                Text(f.unit)
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
+            }
+            .fixedSize()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .frame(minHeight: 64)
         .contentShape(Rectangle())
-    }
-
-    /// Для резины — «Смена резины на летнюю»
-    private var title: String {
-        guard item.mode == .season else { return item.title }
-        return item.title + (status.detail.contains("летнюю") ? " на летнюю" : " на зимнюю")
+        .accessibilityElement(children: .combine)
     }
 }

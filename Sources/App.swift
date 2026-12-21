@@ -55,13 +55,13 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Обзор", systemImage: "gauge.with.needle.fill", value: AppTab.overview) {
+            Tab("Обзор", systemImage: "gauge.with.needle", value: AppTab.overview) {
                 OverviewView(path: $overviewPath)
             }
-            Tab("Заправки", systemImage: "fuelpump.fill", value: AppTab.fuel) {
+            Tab("Заправки", systemImage: "fuelpump", value: AppTab.fuel) {
                 FuelView()
             }
-            Tab("Журнал", systemImage: "book.closed.fill", value: AppTab.log) {
+            Tab("Журнал", systemImage: "book.closed", value: AppTab.log) {
                 LogView()
             }
             Tab("Добавить", systemImage: "plus", value: AppTab.add, role: .search) {

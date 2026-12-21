@@ -37,6 +37,7 @@ struct LogView: View {
     @State private var filter: LogFilter = .all
     @State private var editing: LogEntry?
     @State private var previewURL: URL?
+    @State private var adding = false
 
     var body: some View {
         let year = Date.now.year
@@ -49,81 +50,102 @@ struct LogView: View {
 
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    ScreenHeader(subtitle: "Ремонт и обслуживание", title: "Журнал")
+                VStack(alignment: .leading, spacing: 24) {
+                    ScreenHeader(title: "Журнал") {
+                        PillButton(title: "Запись") { adding = true }
+                    }
 
-                    HStack(alignment: .lastTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Потрачено в \(String(year))").font(.subheadline).foregroundStyle(.secondary)
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Потрачено в \(String(year))").font(.caption).foregroundStyle(Palette.muted)
                             Text(spent.rubWhole)
-                                .font(.system(size: 30, weight: .heavy))
-                                .contentTransition(.numericText())
+                                .font(.mono(32, .medium))
+                                .tracking(-0.6)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .contentTransition(.numericText(value: spent))
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text("без бензина")
-                            Text("\(yearEntries.count) \(ruEntries(yearEntries.count))")
+                        Spacer(minLength: 0)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text("без бензина").font(.caption).foregroundStyle(Palette.muted)
+                            Text("\(yearEntries.count)").font(.mono(17))
+                            Text(ruEntries(yearEntries.count)).font(.caption).foregroundStyle(Palette.muted)
                         }
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
                     }
                     .padding(18)
-                    .card(24)
+                    .card(20)
 
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
                             ForEach(LogFilter.allCases) { f in
                                 Button { withAnimation(.snappy) { filter = f } } label: {
                                     Text(f.title)
-                                        .font(.subheadline.weight(.semibold))
+                                        .font(.system(size: 14, weight: .medium))
                                         .padding(.horizontal, 14)
                                         .frame(height: 36)
-                                        .foregroundStyle(filter == f ? Color.black : Color.white.opacity(0.8))
-                                        .background(Capsule().fill(filter == f ? accent : Color.white.opacity(0.08)))
+                                        .foregroundStyle(filter == f ? Palette.background : Palette.soft)
+                                        .background(Capsule().fill(filter == f ? Palette.text : Palette.surface))
+                                        .contentShape(Capsule())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressStyle())
                                 .accessibilityAddTraits(filter == f ? .isSelected : [])
                             }
                         }
                     }
                     .scrollIndicators(.hidden)
+                    .scrollClipDisabled()
 
                     if shown.isEmpty {
-                        EmptyCard(symbol: "book.closed",
+                        EmptyCard(symbol: "ico-book",
                                   title: entries.isEmpty ? "Журнал пуст" : "Здесь пусто",
-                                  text: "Нажми + внизу, чтобы записать ремонт, замену или страховку. Можно прикрепить чек.")
-                    }
-
-                    ForEach(months) { m in
-                        CardSection(title: m.month.monthTitle) {
-                            ForEach(Array(m.items.enumerated()), id: \.element.id) { i, e in
-                                if i > 0 { RowDivider() }
-                                LogRow(entry: e) {
-                                    if let data = e.attachment {
-                                        previewURL = attachmentURL(data, id: e.id, isPDF: e.attachmentIsPDF)
+                                  text: "Нажми «Запись», чтобы добавить ремонт, замену или страховку. Можно прикрепить чек.")
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(months) { m in
+                                HStack {
+                                    Text(m.month.year == Date.now.year ? m.month.monthName : m.month.monthTitle)
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(Palette.soft)
+                                    Spacer()
+                                    let total = m.items.reduce(0) { $0 + $1.cost }
+                                    if total > 0 {
+                                        Text(total.rubWhole).font(.footnote).foregroundStyle(Palette.muted)
                                     }
                                 }
-                                .contentShape(Rectangle())
-                                .onTapGesture { editing = e }
-                                .contextMenu {
-                                    Button { editing = e } label: { Label("Изменить", systemImage: "pencil") }
-                                    Button(role: .destructive) {
-                                        withAnimation {
-                                            ctx.delete(e)
-                                            try? ctx.save()
+                                .padding(.top, 14)
+                                .padding(.bottom, 8)
+
+                                ForEach(m.items) { e in
+                                    RowDivider()
+                                    LogRow(entry: e) {
+                                        if let data = e.attachment {
+                                            previewURL = attachmentURL(data, id: e.id, isPDF: e.attachmentIsPDF)
                                         }
-                                    } label: { Label("Удалить", systemImage: "trash") }
+                                    }
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { editing = e }
+                                    .contextMenu {
+                                        Button { editing = e } label: { Label("Изменить", systemImage: "pencil") }
+                                        Button(role: .destructive) {
+                                            withAnimation {
+                                                ctx.delete(e)
+                                                try? ctx.save()
+                                            }
+                                        } label: { Label("Удалить", systemImage: "trash") }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 30)
+                .screenPadding()
+                .animation(.snappy, value: filter)
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $editing) { e in LogEditor(entry: e) }
+            .sheet(isPresented: $adding) { LogEditor(entry: nil) }
             .quickLookPreview($previewURL)
         }
     }
@@ -134,29 +156,37 @@ struct LogRow: View {
     var onAttachment: () -> Void = {}
 
     var body: some View {
-        let k = entry.kind
         HStack(spacing: 12) {
-            IconTile(symbol: k.symbol, color: Color(hex: k.color))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title).font(.body.weight(.semibold)).lineLimit(1)
-                Text(details).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            DayStamp(date: entry.date)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.title)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                Text(details)
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
             }
-            Spacer(minLength: 6)
+            Spacer(minLength: 8)
             if let data = entry.attachment {
                 Button(action: onAttachment) {
-                    AttachmentThumb(data: data, isPDF: entry.attachmentIsPDF)
+                    AttachmentThumb(data: data, isPDF: entry.attachmentIsPDF, width: 28, height: 36)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .accessibilityLabel("Открыть чек")
             }
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(entry.cost > 0 ? entry.cost.rubWhole : "—").font(.body.weight(.semibold))
-                Text(entry.date.dayMonthShort).font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(entry.cost > 0 ? entry.cost.rubWhole : "без суммы")
+                    .font(entry.cost > 0 ? Font.mono(15) : Font.footnote)
+                    .foregroundStyle(entry.cost > 0 ? Palette.text : Palette.muted)
+                Text(entry.kind.title)
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
             }
             .fixedSize()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .frame(minHeight: 60)
     }
 
     private var details: String {

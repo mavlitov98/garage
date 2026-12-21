@@ -13,97 +13,104 @@ struct ItemDetailView: View {
         let odo = currentOdometer(fuel: fuel, log: log)
         let st = ItemStatus.of(item, odometer: odo)
         let history = log.filter { $0.itemKey == item.key }
-        let color = st.isOverdue ? Color(hex: 0xFF6B6B) : st.isSoon ? Color(hex: 0xFF9F45) : item.tint
+        let f = ItemFigure(item: item, status: st)
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 18) {
-                    Ring(value: st.fraction ?? 0, color: color) {
-                        Glyph(name: item.symbol, size: 38)
-                            .foregroundStyle(color)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(headline).font(.subheadline).foregroundStyle(.secondary)
-                        Text(st.text)
-                            .font(.system(size: 28, weight: .heavy))
-                            .foregroundStyle(color)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                        Text(st.detail)
+            VStack(alignment: .leading, spacing: 26) {
+                HStack(spacing: 14) {
+                    IconTile(symbol: item.symbol, tone: f.tone, size: 52)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.displayTitle(st))
+                            .font(.system(size: 26, weight: .bold))
+                            .tracking(-0.5)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                        Text(subtitle)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .foregroundStyle(Palette.muted)
                     }
-                    Spacer(minLength: 0)
                 }
-                .padding(18)
-                .card(28)
 
-                Button { done(odo) } label: {
-                    Label(justDone ? "Записано в журнал" : actionTitle,
-                          systemImage: justDone ? "checkmark.circle.fill" : "checkmark")
-                        .font(.headline)
+                VStack(alignment: .leading, spacing: 18) {
+                    figure(st, tone: f.tone)
+                    if let range = scaleEnds(st) {
+                        TickScale(fraction: st.fraction ?? 0, tone: f.tone, start: range.0, end: range.1)
+                    }
+                    Button { done(odo) } label: {
+                        HStack(spacing: 8) {
+                            if justDone { Image(systemName: "checkmark") }
+                            Text(justDone ? "Записано в журнал" : actionTitle)
+                        }
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(justDone ? Palette.good : Palette.background)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 56)
-                        .foregroundStyle(justDone ? Color.green : color)
-                        .background(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill((justDone ? Color.green : color).opacity(0.16)))
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .strokeBorder((justDone ? Color.green : color).opacity(0.35), lineWidth: 1))
+                        .frame(height: 54)
+                        .background(Capsule().fill(justDone ? Palette.surface : Palette.text))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(PressStyle())
+                    .disabled(justDone)
+                    .sensoryFeedback(.success, trigger: justDone)
                 }
-                .buttonStyle(.plain)
-                .disabled(justDone)
+
+                if !history.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SectionTitle("История").padding(.bottom, 4)
+                        ForEach(history) { e in
+                            Button { editing = e } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(e.date.formatted(.dateTime.day().month(.wide).year().locale(ru)))
+                                            .font(.system(size: 15, weight: .medium))
+                                            .foregroundStyle(Palette.text)
+                                        Text(e.note.ifEmpty(e.title))
+                                            .font(.footnote)
+                                            .foregroundStyle(Palette.muted)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer(minLength: 8)
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text(e.odometer > 0 ? e.odometer.km : "")
+                                            .font(.mono(14))
+                                            .foregroundStyle(Palette.text)
+                                        Text(e.cost > 0 ? e.cost.rubWhole : "без суммы")
+                                            .font(.mono(12))
+                                            .foregroundStyle(Palette.muted)
+                                    }
+                                    .fixedSize()
+                                }
+                                .frame(minHeight: 58)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(PressStyle())
+                            RowDivider()
+                        }
+                    }
+                }
 
                 settings
 
-                label("Что заливаю, артикул")
-                TextField("Например, 5W-40, фильтр …", text: $item.spec, axis: .vertical)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                    .card(20)
+                VStack(alignment: .leading, spacing: 8) {
+                    GroupLabel("Что заливаю, артикул")
+                    TextField("Например, 5W-40, фильтр", text: $item.spec, axis: .vertical)
+                        .font(.system(size: 15))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 15)
+                        .card()
+                }
 
-                Toggle("Показывать на главной", isOn: $item.enabled)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .card(20)
-
-                if !history.isEmpty {
-                    label("История")
-                    VStack(spacing: 0) {
-                        ForEach(Array(history.enumerated()), id: \.element.id) { i, e in
-                            if i > 0 { RowDivider(inset: 16) }
-                            Button { editing = e } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(e.odometer > 0 ? e.odometer.km : e.title).font(.body.weight(.semibold))
-                                        if !e.note.isEmpty {
-                                            Text(e.note).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                                        }
-                                    }
-                                    Spacer()
-                                    VStack(alignment: .trailing, spacing: 2) {
-                                        Text(e.cost > 0 ? e.cost.rubWhole : "—").font(.body.weight(.semibold))
-                                        Text(e.date.dayMonthYear).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 11)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                    .card(22)
+                SettingsCard {
+                    Toggle("Показывать на главной", isOn: $item.enabled)
+                        .font(.system(size: 15))
+                        .frame(minHeight: 50)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 30)
+            .screenPadding()
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(AppBackground())
-        .navigationTitle(item.title)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { e in LogEditor(entry: e) }
         .onChange(of: item.intervalKm) { save() }
@@ -116,12 +123,66 @@ struct ItemDetailView: View {
         .onDisappear { save() }
     }
 
-    private var headline: String {
+    /// Под названием: как часто
+    private var subtitle: String {
         switch item.mode {
-        case .interval: "Замена"
-        case .expiry: "Действует"
-        case .season: "Смена резины"
+        case .interval:
+            var parts: [String] = []
+            if item.intervalKm > 0 { parts.append(item.intervalKm.km) }
+            if item.intervalMonths > 0 { parts.append("\(item.intervalMonths) мес.") }
+            return parts.isEmpty ? "интервал не задан" : parts.joined(separator: " или ")
+        case .expiry: return "продлевается раз в год"
+        case .season: return "два раза в год"
         }
+    }
+
+    /// Крупная цифра: сколько осталось или на сколько просрочено
+    @ViewBuilder
+    private func figure(_ st: ItemStatus, tone: Color) -> some View {
+        let parts = bigFigure(st)
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(parts.0)
+                .font(.mono(44, .medium))
+                .tracking(-1.5)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(parts.1)
+                .font(.system(size: 15))
+        }
+        .foregroundStyle(st.fraction == nil ? Palette.soft : tone)
+        .contentTransition(.numericText())
+        .animation(.snappy, value: parts.0)
+    }
+
+    private func bigFigure(_ st: ItemStatus) -> (String, String) {
+        guard st.fraction != nil else { return (st.text, st.detail) }
+        if st.byKm, let left = st.kmLeft {
+            return (abs(left).km, left < 0 ? "сверх нормы" : "до замены")
+        }
+        guard let due = st.dueDate else { return (st.text, st.detail) }
+        let days = due.daysFromToday
+        switch item.mode {
+        case .season:
+            return days <= 0 ? ("пора", st.detail) : (due.dayMonth, st.detail.components(separatedBy: ",").first ?? "")
+        case .expiry:
+            return days < 0 ? ("\(abs(days)) \(ruDays(abs(days)))", "просрочено")
+                : ("\(days) \(ruDays(days))", "до \(due.dayMonth)")
+        case .interval:
+            return days < 0 ? ("\(abs(days)) \(ruDays(abs(days)))", "сверх срока")
+                : ("\(days) \(ruDays(days))", "до замены")
+        }
+    }
+
+    /// Подписи краёв шкалы: от прошлой замены до следующей
+    private func scaleEnds(_ st: ItemStatus) -> (String, String)? {
+        guard st.fraction != nil else { return nil }
+        if st.byKm, item.lastKm > 0, item.intervalKm > 0 {
+            return (item.lastKm.grouped, (item.lastKm + item.intervalKm).grouped)
+        }
+        if item.mode == .interval, let last = item.lastDate, let due = st.dueDate {
+            return (last.dayMonthYear, due.dayMonthYear)
+        }
+        return nil
     }
 
     private var actionTitle: String {
@@ -138,83 +199,88 @@ struct ItemDetailView: View {
     private var settings: some View {
         switch item.mode {
         case .interval:
-            label("Интервал")
-            VStack(spacing: 0) {
-                numberRow("Каждые", value: $item.intervalKm, unit: "км", hint: "0 — не учитывать")
-                RowDivider(inset: 16)
-                Stepper(value: $item.intervalMonths, in: 0...120) {
-                    HStack {
-                        Text("Или раз в")
-                        Spacer()
-                        Text(item.intervalMonths == 0 ? "не учитывать" : "\(item.intervalMonths) мес.")
-                            .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                GroupLabel("Интервал")
+                SettingsCard {
+                    numberRow("Каждые", value: $item.intervalKm, unit: "км")
+                    RowDivider()
+                    Stepper(value: $item.intervalMonths, in: 0...120) {
+                        HStack {
+                            Text("Или раз в")
+                            Spacer()
+                            Text(item.intervalMonths == 0 ? "не важно" : "\(item.intervalMonths) мес.")
+                                .font(.mono(14))
+                                .foregroundStyle(Palette.soft)
+                        }
                     }
+                    .font(.system(size: 15))
+                    .frame(minHeight: 50)
+                    RowDivider()
+                    numberRow("Напомнить за", value: $item.remindKm, unit: "км")
                 }
-                .padding(.horizontal, 16).padding(.vertical, 8)
-                RowDivider(inset: 16)
-                numberRow("Напомнить за", value: $item.remindKm, unit: "км", hint: nil)
+                Text("0 км значит, что пробег не учитывается.")
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
             }
-            .card(22)
 
-            label("Последняя замена")
-            VStack(spacing: 0) {
-                numberRow("Пробег", value: $item.lastKm, unit: "км", hint: nil)
-                RowDivider(inset: 16)
-                DatePicker("Дата", selection: Binding(get: { item.lastDate ?? .now },
-                                                      set: { item.lastDate = $0 }),
-                           in: ...Date.now, displayedComponents: .date)
-                    .padding(.horizontal, 16).padding(.vertical, 8)
+            VStack(alignment: .leading, spacing: 8) {
+                GroupLabel("Последняя замена")
+                SettingsCard {
+                    numberRow("Пробег", value: $item.lastKm, unit: "км")
+                    RowDivider()
+                    DatePicker("Дата", selection: Binding(get: { item.lastDate ?? .now },
+                                                          set: { item.lastDate = $0 }),
+                               in: ...Date.now, displayedComponents: .date)
+                        .font(.system(size: 15))
+                        .frame(minHeight: 50)
+                }
             }
-            .card(22)
 
         case .expiry:
-            label("Срок действия")
-            DatePicker("Действует до", selection: Binding(get: { item.expiry ?? .now },
-                                                          set: { item.expiry = $0 }),
-                       displayedComponents: .date)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .card(22)
-            Text("Напомню за 30 дней, за неделю и в последний день, в \(Reminders.hour):00.")
-                .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 6)
+            VStack(alignment: .leading, spacing: 8) {
+                GroupLabel("Срок действия")
+                SettingsCard {
+                    DatePicker("Действует до", selection: Binding(get: { item.expiry ?? .now },
+                                                                  set: { item.expiry = $0 }),
+                               displayedComponents: .date)
+                        .font(.system(size: 15))
+                        .frame(minHeight: 50)
+                }
+                Text("Напомню за 30 дней, за неделю и в последний день, в \(Reminders.hour):00.")
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
+            }
 
         case .season:
-            label("Последняя смена")
-            DatePicker("Дата", selection: Binding(get: { item.lastDate ?? .now },
-                                                  set: { item.lastDate = $0 }),
-                       in: ...Date.now, displayedComponents: .date)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .card(22)
-            Text("Месяцы смены резины меняются в настройках.")
-                .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 6)
+            VStack(alignment: .leading, spacing: 8) {
+                GroupLabel("Последняя смена")
+                SettingsCard {
+                    DatePicker("Дата", selection: Binding(get: { item.lastDate ?? .now },
+                                                          set: { item.lastDate = $0 }),
+                               in: ...Date.now, displayedComponents: .date)
+                        .font(.system(size: 15))
+                        .frame(minHeight: 50)
+                }
+                Text("Месяцы смены резины меняются в настройках.")
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
+            }
         }
     }
 
-    private func numberRow(_ title: String, value: Binding<Int>, unit: String, hint: String?) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
-            }
-            Spacer()
+    private func numberRow(_ title: String, value: Binding<Int>, unit: String) -> some View {
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: 15))
+            Spacer(minLength: 8)
             TextField("0", value: value, format: .number)
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)
+                .font(.mono(14))
+                .foregroundStyle(Palette.soft)
                 .frame(maxWidth: 120)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.1)))
-            Text(unit).foregroundStyle(.secondary)
+            Text(unit).font(.mono(14)).foregroundStyle(Palette.muted)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-    }
-
-    private func label(_ text: String) -> some View {
-        Text(text)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.leading, 6)
-            .padding(.top, 4)
+        .frame(minHeight: 50)
     }
 
     // MARK: Действия

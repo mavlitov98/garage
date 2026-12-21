@@ -255,7 +255,7 @@ struct ItemsListView: View {
                         ItemDetailView(item: item)
                     } label: {
                         HStack(spacing: 12) {
-                            IconTile(symbol: item.symbol, color: item.tint, size: 32)
+                            Glyph(name: item.symbol, size: 22).foregroundStyle(Palette.soft)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.title)
                                 Text(item.enabled ? intervalText(item) : "скрыт")

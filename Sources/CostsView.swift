@@ -45,84 +45,92 @@ struct CostsView: View {
             .sorted { $0.amount > $1.amount }
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Всего за \(String(year))").font(.footnote).foregroundStyle(.secondary)
-                    Text(total.rubWhole)
-                        .font(.system(size: 34, weight: .heavy))
-                        .monospacedDigit()
-                    Text(summary(total: total, months: months, km: km))
-                        .font(.footnote).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: Metrics.block) {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Всего за \(String(year))").font(.caption).foregroundStyle(Palette.muted)
+                        Text(total.rubWhole)
+                            .font(.mono(32, .medium))
+                            .tracking(-0.6)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(summary(total: total, months: months, km: km))
+                            .font(.footnote)
+                            .foregroundStyle(Palette.muted)
+                    }
 
-                    Chart(monthly(inYear), id: \.key) { m in
+                    Chart(monthTotals(inYear), id: \.month) { m in
                         BarMark(x: .value("Месяц", m.month, unit: .month),
                                 y: .value("Сумма", m.amount))
-                            .foregroundStyle(by: .value("Категория", m.category.title))
+                            .foregroundStyle(m.month == Date.now.startOfMonth ? Palette.text : Color.white.opacity(0.18))
                             .cornerRadius(3)
                     }
-                    .chartForegroundStyleScale(domain: CostCategory.all.map(\.title),
-                                               range: CostCategory.all.map { Color(hex: $0.color) })
-                    .chartLegend(.hidden)
                     .chartXScale(domain: monthRange)
                     .chartXAxis {
                         AxisMarks(values: .stride(by: .month)) { v in
                             AxisValueLabel {
-                                if let d = v.as(Date.self) { Text(letter(d)) }
+                                if let d = v.as(Date.self) {
+                                    Text(letter(d)).font(.caption2).foregroundStyle(Palette.muted)
+                                }
                             }
                         }
                     }
                     .chartYAxis(.hidden)
-                    .frame(height: 150)
-                    .padding(.top, 12)
+                    .frame(height: 120)
                 }
                 .padding(18)
-                .card(24)
+                .card(20)
 
                 if byCat.isEmpty {
-                    EmptyCard(symbol: "chart.bar", title: "Пока пусто",
+                    EmptyCard(symbol: "ico-wallet", title: "Пока пусто",
                               text: "Траты собираются сами из заправок и журнала, если указана сумма.")
                 } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(byCat.enumerated()), id: \.element.category.id) { i, pair in
-                            if i > 0 { RowDivider(inset: 16) }
-                            HStack(spacing: 12) {
-                                Circle().fill(Color(hex: pair.category.color)).frame(width: 10, height: 10)
-                                Text(pair.category.title).font(.body.weight(.semibold))
-                                Spacer()
-                                Text("\(Int((pair.amount / total * 100).rounded()))%")
-                                    .font(.footnote).foregroundStyle(.secondary)
-                                Text(pair.amount.rubWhole).font(.body.weight(.bold)).monospacedDigit()
-                                    .frame(minWidth: 90, alignment: .trailing)
+                    VStack(alignment: .leading, spacing: 0) {
+                        SectionTitle("По статьям").padding(.bottom, 4)
+                        ForEach(byCat, id: \.category.id) { pair in
+                            let share = total > 0 ? pair.amount / total : 0
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                    Text(pair.category.title).font(.system(size: 15, weight: .medium))
+                                    Spacer(minLength: 8)
+                                    Text("\(Int((share * 100).rounded()))%")
+                                        .font(.mono(13))
+                                        .foregroundStyle(Palette.muted)
+                                    Text(pair.amount.rubWhole)
+                                        .font(.mono(15))
+                                        .frame(minWidth: 96, alignment: .trailing)
+                                }
+                                ProgressLine(value: share, color: Palette.soft, height: 3)
                             }
-                            .padding(.horizontal, 16)
                             .padding(.vertical, 12)
+                            RowDivider()
                         }
                     }
-                    .padding(.vertical, 2)
-                    .card(22)
                 }
 
                 if prevTotal > 0 {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(String(year - 1)).font(.caption).foregroundStyle(.secondary)
-                            Text(prevTotal.rubWhole).font(.headline)
+                    let diff = total - prevTotal
+                    SettingsCard {
+                        HStack {
+                            Text("\(String(year - 1))").font(.system(size: 15))
+                            Spacer()
+                            Text(prevTotal.rubWhole).font(.mono(15)).foregroundStyle(Palette.soft)
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text("Разница").font(.caption).foregroundStyle(.secondary)
-                            let diff = total - prevTotal
+                        .frame(minHeight: 50)
+                        RowDivider()
+                        HStack {
+                            Text("Разница").font(.system(size: 15))
+                            Spacer()
                             Text((diff > 0 ? "+" : diff < 0 ? "−" : "") + abs(diff).rubWhole)
-                                .font(.headline)
-                                .foregroundStyle(diff > 0 ? Color(hex: 0xFF9F45) : Color(hex: 0x4CD964))
+                                .font(.mono(15))
+                                .foregroundStyle(diff > 0 ? Palette.soon : Palette.good)
                         }
+                        .frame(minHeight: 50)
                     }
-                    .padding(16)
-                    .card(22)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 30)
+            .padding(.top, 8)
+            .screenPadding()
         }
         .scrollIndicators(.hidden)
         .background(AppBackground())
@@ -161,22 +169,15 @@ struct CostsView: View {
         return start...end
     }
 
-    struct MonthBar {
-        let key: String
+    struct MonthTotal {
         let month: Date
-        let category: CostCategory
         let amount: Double
     }
 
-    private func monthly(_ list: [CostItem]) -> [MonthBar] {
-        var sums: [String: MonthBar] = [:]
-        for i in list {
-            let m = i.date.startOfMonth
-            let key = "\(m.timeIntervalSince1970)-\(i.category.id)"
-            let prev = sums[key]?.amount ?? 0
-            sums[key] = MonthBar(key: key, month: m, category: i.category, amount: prev + i.amount)
-        }
-        return Array(sums.values).sorted { $0.key < $1.key }
+    private func monthTotals(_ list: [CostItem]) -> [MonthTotal] {
+        Dictionary(grouping: list) { $0.date.startOfMonth }
+            .map { MonthTotal(month: $0.key, amount: $0.value.reduce(0) { $0 + $1.amount }) }
+            .sorted { $0.month < $1.month }
     }
 
     /// Сколько проехал за год: по показаниям пробега

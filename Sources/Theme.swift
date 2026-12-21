@@ -26,7 +26,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
 
     var background: Color {
         switch self {
-        case .graphite: Color(hex: 0x0B0C0F)
+        case .graphite: Color(hex: 0x0C0D0F)
         case .night: Color(hex: 0x080C18)
         case .oled: .black
         case .emerald: Color(hex: 0x04110D)
@@ -91,18 +91,7 @@ struct AppBackground: View {
     var theme: AppTheme = .current
 
     var body: some View {
-        ZStack {
-            theme.background
-            if !theme.isFlat {
-                Ellipse()
-                    .fill(theme.glow)
-                    .frame(width: 520, height: 360)
-                    .blur(radius: 110)
-                    .opacity(0.55)
-                    .offset(y: -380)
-            }
-        }
-        .ignoresSafeArea()
+        theme.background.ignoresSafeArea()
     }
 }
 

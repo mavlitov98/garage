@@ -13,15 +13,14 @@ struct SpecsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 20) {
                 Text("Нажми, чтобы скопировать")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
+                    .foregroundStyle(Palette.muted)
 
                 group("Машина") {
                     row(symbol: "ico-docs", color: 0x9AA0AA, title: "VIN", value: vin, mono: true)
-                    RowDivider()
+                    RowDivider(inset: 50)
                     row(symbol: "ico-docs", color: 0x9AA0AA, title: "Госномер", value: plate, mono: false)
                 }
 
@@ -30,7 +29,7 @@ struct SpecsView: View {
                     if !rows.isEmpty {
                         group(g.rawValue) {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { i, s in
-                                if i > 0 { RowDivider() }
+                                if i > 0 { RowDivider(inset: 50) }
                                 row(symbol: g.symbol, color: g.color, title: s.title, value: s.value, mono: false)
                                     .contextMenu {
                                         Button("Изменить", systemImage: "pencil") { editing = s }
@@ -46,11 +45,10 @@ struct SpecsView: View {
 
                 Text("Подержи строку, чтобы изменить. VIN и госномер меняются в настройках")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
+                    .foregroundStyle(Palette.muted)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 30)
+            .padding(.top, 8)
+            .screenPadding()
         }
         .scrollIndicators(.hidden)
         .background(AppBackground())
@@ -78,31 +76,27 @@ struct SpecsView: View {
 
     private func group<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
+            GroupLabel(title)
             VStack(spacing: 0) { content() }
-                .padding(.vertical, 2)
-                .card(22)
+                .card()
         }
     }
 
     private func row(symbol: String, color: UInt32, title: String, value: String, mono: Bool) -> some View {
         Button { copy(value) } label: {
             HStack(spacing: 12) {
-                IconTile(symbol: symbol, color: Color(hex: color), size: 36)
+                Glyph(name: symbol, size: 22).foregroundStyle(Palette.muted)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.caption).foregroundStyle(.secondary)
+                    Text(title).font(.caption).foregroundStyle(Palette.muted)
                     Text(value.isEmpty ? "не указано" : value)
-                        .font(mono ? .body.monospaced().weight(.semibold) : .body.weight(.semibold))
-                        .foregroundStyle(value.isEmpty ? Color.secondary : Color.primary)
+                        .font(mono ? .mono(15) : .system(size: 15, weight: .medium))
+                        .foregroundStyle(value.isEmpty ? Palette.muted : Palette.text)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .frame(minHeight: 58)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
