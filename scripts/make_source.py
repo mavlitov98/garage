@@ -18,7 +18,8 @@ version = info["CFBundleShortVersionString"]
 url = f"https://github.com/{repo}/releases/download/{tag}/Garage.ipa"
 date = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 size = os.path.getsize(ipa)
-icon = f"https://raw.githubusercontent.com/{repo}/main/Resources/Assets.xcassets/AppIcon.appiconset/icon.png"
+# Ссылка привязана к тегу: новая версия даёт новый адрес, и SideStore не держит старую картинку из кэша
+icon = f"https://raw.githubusercontent.com/{repo}/{tag}/Resources/Assets.xcassets/AppIcon.appiconset/icon.png"
 about = "Журнал автомобилей: заправки, обслуживание, расходы, шины и документы. Данные хранятся только на телефоне."
 
 source = {
@@ -32,7 +33,7 @@ source = {
         "subtitle": "Журнал ваших машин",
         "localizedDescription": about,
         "iconURL": icon,
-        "tintColor": "6FD3FF",
+        "tintColor": "ECEDEE",
         "versions": [{
             "version": version,
             "buildVersion": info["CFBundleVersion"],
